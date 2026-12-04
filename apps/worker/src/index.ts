@@ -1,6 +1,7 @@
 import { Redis } from "ioredis";
 import { Pool } from "pg";
 import pino from "pino";
+import { runOrphanImageCleanup } from "./image-cleanup.js";
 import { runOutboxRelayBatch } from "./outbox-relay.js";
 import { runSettlementBatch } from "./settlement.js";
 
@@ -24,6 +25,10 @@ async function main() {
   setInterval(() => {
     void runOutboxRelayBatch(pool, redis).catch((err) => logger.error({ err }, "Outbox relay error"));
   }, OUTBOX_POLL_MS);
+
+  setInterval(() => {
+    void runOrphanImageCleanup(pool, 24).catch((err) => logger.error({ err }, "Image cleanup error"));
+  }, 3_600_000); // Chạy mỗi 1 giờ
 }
 
 main().catch((err) => {
