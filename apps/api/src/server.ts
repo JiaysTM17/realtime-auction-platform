@@ -8,6 +8,7 @@ import { config } from "./config.js";
 import { authRoutes } from "./routes/auth.js";
 import { auctionRoutes } from "./routes/auctions.js";
 import { bidRoutes } from "./routes/bids.js";
+import { eventRoutes } from "./routes/events.js";
 import { imageRoutes } from "./routes/images.js";
 
 export async function buildServer(): Promise<FastifyInstance> {
@@ -38,6 +39,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   await app.register(imageRoutes);
   await app.register(auctionRoutes);
   await app.register(bidRoutes);
+  await app.register(eventRoutes);
 
   return app;
 }
