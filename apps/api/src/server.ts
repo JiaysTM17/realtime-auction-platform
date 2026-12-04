@@ -10,6 +10,8 @@ import { auctionRoutes } from "./routes/auctions.js";
 import { bidRoutes } from "./routes/bids.js";
 import { eventRoutes } from "./routes/events.js";
 import { imageRoutes } from "./routes/images.js";
+import { operationRoutes } from "./routes/operations.js";
+import { orderRoutes } from "./routes/orders.js";
 
 export async function buildServer(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -40,6 +42,8 @@ export async function buildServer(): Promise<FastifyInstance> {
   await app.register(auctionRoutes);
   await app.register(bidRoutes);
   await app.register(eventRoutes);
+  await app.register(orderRoutes);
+  await app.register(operationRoutes);
 
   return app;
 }

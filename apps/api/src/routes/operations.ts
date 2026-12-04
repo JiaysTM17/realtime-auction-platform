@@ -1,0 +1,104 @@
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { pool, withTransaction } from "../db.js";
+import { sendError } from "../lib/errors.js";
+import { requireAuth, requireCsrf, requireRole } from "../middleware/auth.js";
+
+const LockAccountBody = z.object({
+  reason: z.string().min(5),
+});
+
+const FlagBody = z.object({
+  enabled: z.boolean(),
+  reason: z.string().min(5),
+});
+
+export async function operationRoutes(app: FastifyInstance): Promise<void> {
+  app.get(
+    "/v1/operations/audit",
+    { preHandler: [requireAuth, requireRole("operations", "admin")] },
+    async (req, reply) => {
+      const query = req.query as { entityId?: string; correlationId?: string };
+      const res = await pool.query(
+        `SELECT id, actor_type, actor_id, action, entity_type, entity_id,
+                version_before, version_after, reason, public_reason, correlation_id, created_at
+         FROM audit
+         WHERE ($1::uuid IS NULL OR entity_id = $1)
+           AND ($2::text IS NULL OR correlation_id = $2)
+         ORDER BY created_at DESC, id DESC
+         LIMIT 100`,
+        [query.entityId ?? null, query.correlationId ?? null],
+      );
+      return reply.status(200).send({ items: res.rows });
+    },
+  );
+
+  app.post(
+    "/v1/operations/accounts/:id/lock",
+    { preHandler: [requireAuth, requireCsrf, requireRole("admin")] },
+    async (req, reply) => {
+      const { id } = req.params as { id: string };
+      const parsed = LockAccountBody.safeParse(req.body);
+      if (!parsed.success) {
+        return sendError(req, reply, 422, "INVALID_INPUT", "Vui lòng nhập lý do khóa tài khoản.");
+      }
+
+      const found = await withTransaction(async (client) => {
+        const upd = await client.query(
+          `UPDATE account SET status = 'locked', updated_at = clock_timestamp() WHERE id = $1 RETURNING id`,
+          [id],
+        );
+        if (upd.rowCount === 0) return false;
+
+        await client.query(
+          `UPDATE user_session SET revoked_at = clock_timestamp()
+           WHERE account_id = $1 AND revoked_at IS NULL`,
+          [id],
+        );
+
+        await client.query(
+          `INSERT INTO audit (actor_type, actor_id, action, entity_type, entity_id, reason, correlation_id)
+           VALUES ('user', $1, 'account.lock', 'account', $2, $3, $4)`,
+          [req.actor!.id, id, parsed.data.reason, String(req.id)],
+        );
+        return true;
+      });
+
+      if (!found) {
+        return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy tài khoản.");
+      }
+      return reply.status(200).send({ id, status: "locked" });
+    },
+  );
+
+  app.post(
+    "/v1/operations/flags/:key",
+    { preHandler: [requireAuth, requireCsrf, requireRole("operations", "admin")] },
+    async (req, reply) => {
+      const { key } = req.params as { key: string };
+      if (key !== "bidding_frozen") {
+        return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy cờ hệ thống.");
+      }
+      const parsed = FlagBody.safeParse(req.body);
+      if (!parsed.success) {
+        return sendError(req, reply, 422, "INVALID_INPUT", "Dữ liệu cờ hệ thống không hợp lệ.");
+      }
+
+      await withTransaction(async (client) => {
+        await client.query(
+          `UPDATE system_flag
+           SET enabled = $1, updated_by = $2, reason = $3, updated_at = clock_timestamp()
+           WHERE flag_key = $4`,
+          [parsed.data.enabled, req.actor!.id, parsed.data.reason, key],
+        );
+        await client.query(
+          `INSERT INTO audit (actor_type, actor_id, action, entity_type, entity_id, reason, correlation_id)
+           VALUES ('user', $1, $2, 'system', $1, $3, $4)`,
+          [req.actor!.id, `flag.${key}.${parsed.data.enabled}`, parsed.data.reason, String(req.id)],
+        );
+      });
+
+      return reply.status(200).send({ flagKey: key, enabled: parsed.data.enabled });
+    },
+  );
+}
