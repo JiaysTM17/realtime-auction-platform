@@ -1,0 +1,17 @@
+FROM node:22-alpine AS base
+RUN corepack enable && corepack prepare pnpm@12.18.0 --activate
+WORKDIR /app
+
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
+COPY packages/contracts/package.json packages/contracts/
+COPY packages/domain/package.json packages/domain/
+COPY apps/api/package.json apps/api/
+RUN pnpm install --frozen-lockfile
+
+COPY packages/contracts packages/contracts
+COPY packages/domain packages/domain
+COPY apps/api apps/api
+RUN pnpm --filter @auction/contracts build && pnpm --filter @auction/domain build && pnpm --filter @auction/api build
+
+EXPOSE 3000
+CMD ["node", "apps/api/dist/index.js"]
