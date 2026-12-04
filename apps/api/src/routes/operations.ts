@@ -1,8 +1,16 @@
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { pool, withTransaction } from "../db.js";
+import { generateOpaqueToken, sha256Hex } from "../lib/crypto.js";
 import { sendError } from "../lib/errors.js";
 import { requireAuth, requireCsrf, requireRole } from "../middleware/auth.js";
+
+const CreateInviteBody = z.object({
+  loginId: z.string().min(3).max(120),
+  displayName: z.string().min(2).max(120),
+  role: z.enum(["member", "moderator", "operations", "admin"]),
+});
 
 const LockAccountBody = z.object({
   reason: z.string().min(5),
@@ -99,6 +107,41 @@ export async function operationRoutes(app: FastifyInstance): Promise<void> {
       });
 
       return reply.status(200).send({ flagKey: key, enabled: parsed.data.enabled });
+    },
+  );
+
+  app.post(
+    "/v1/operations/accounts",
+    { preHandler: [requireAuth, requireCsrf, requireRole("admin")] },
+    async (req, reply) => {
+      const parsed = CreateInviteBody.safeParse(req.body);
+      if (!parsed.success) {
+        return sendError(req, reply, 422, "INVALID_INPUT", "Thông tin tài khoản mời không hợp lệ.");
+      }
+
+      const rawToken = generateOpaqueToken(24);
+      const tokenHash = sha256Hex(rawToken);
+      const accountId = randomUUID();
+
+      await withTransaction(async (client) => {
+        await client.query(
+          `INSERT INTO account (id, login_id, display_name, role, status)
+           VALUES ($1, $2, $3, $4, 'invited')`,
+          [accountId, parsed.data.loginId, parsed.data.displayName, parsed.data.role],
+        );
+        await client.query(
+          `INSERT INTO invite_token (account_id, token_hash, expires_at, created_by)
+           VALUES ($1, $2, clock_timestamp() + interval '72 hours', $3)`,
+          [accountId, tokenHash, req.actor!.id],
+        );
+        await client.query(
+          `INSERT INTO audit (actor_type, actor_id, action, entity_type, entity_id, correlation_id)
+           VALUES ('user', $1, 'account.invite', 'account', $2, $3)`,
+          [req.actor!.id, accountId, String(req.id)],
+        );
+      });
+
+      return reply.status(201).send({ accountId, inviteToken: rawToken });
     },
   );
 }

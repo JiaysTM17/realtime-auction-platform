@@ -397,4 +397,116 @@ export async function auctionRoutes(app: FastifyInstance): Promise<void> {
       return reply.status(200).send({ id, state: result.state, version: result.version });
     },
   );
+
+  app.patch("/v1/auctions/:id", { preHandler: [requireAuth, requireCsrf] }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const PatchBody = DraftBodySchema.extend({ expectedVersion: z.number().int().min(1) });
+    const parsed = PatchBody.safeParse(req.body);
+    if (!parsed.success) {
+      return sendError(req, reply, 422, "INVALID_INPUT", "Dữ liệu cập nhật bản nháp không hợp lệ.");
+    }
+    const d = parsed.data;
+    const outcome = await withTransaction(async (client) => {
+      const aRes = await client.query<{ seller_id: string; state: AuctionState; version: number }>(
+        `SELECT seller_id, state, version FROM auction WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      const a = aRes.rows[0];
+      if (!a || a.seller_id !== req.actor!.id) return { err: [404, "NOT_FOUND", "Không tìm thấy phiên."] as const };
+      if (a.state !== "draft") return { err: [409, "VERSION_CONFLICT", "Chỉ được sửa phiên ở trạng thái nháp."] as const };
+      if (a.version !== d.expectedVersion) return { err: [409, "VERSION_CONFLICT", "Phiên bản không khớp."] as const };
+
+      const upd = await client.query<{ version: number }>(
+        `UPDATE auction
+         SET title = COALESCE($1, title),
+             description = COALESCE($2, description),
+             start_price = COALESCE($3, start_price),
+             increment = COALESCE($4, increment),
+             starts_at = COALESCE($5, starts_at),
+             ends_at = COALESCE($6, ends_at),
+             version = version + 1,
+             updated_at = clock_timestamp()
+         WHERE id = $7
+         RETURNING version`,
+        [d.title ?? null, d.description ?? null, d.startPrice ?? null, d.increment ?? null, d.startsAt ?? null, d.endsAt ?? null, id],
+      );
+      if (d.imageIds) {
+        await client.query(`UPDATE image SET auction_id = NULL WHERE auction_id = $1 AND owner_id = $2`, [id, req.actor!.id]);
+        if (d.imageIds.length > 0) {
+          await client.query(
+            `UPDATE image SET auction_id = $1 WHERE id = ANY($2::uuid[]) AND owner_id = $3 AND status = 'ready'`,
+            [id, d.imageIds, req.actor!.id],
+          );
+        }
+      }
+      return { version: upd.rows[0]!.version };
+    });
+
+    if ("err" in outcome && outcome.err) {
+      return sendError(req, reply, outcome.err[0], outcome.err[1], outcome.err[2]);
+    }
+    return reply.status(200).send({ id, state: "draft", version: outcome.version });
+  });
+
+  app.post("/v1/auctions/:id/withdraw", { preHandler: [requireAuth, requireCsrf] }, async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const parsed = VersionBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return sendError(req, reply, 422, "INVALID_INPUT", "Thiếu expectedVersion.");
+    }
+    const outcome = await withTransaction(async (client) => {
+      const aRes = await client.query<{ seller_id: string; state: AuctionState; version: number }>(
+        `SELECT seller_id, state, version FROM auction WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      const a = aRes.rows[0];
+      if (!a || a.seller_id !== req.actor!.id) return { err: [404, "NOT_FOUND", "Không tìm thấy phiên."] as const };
+      if (a.state !== "review") return { err: [409, "VERSION_CONFLICT", "Chỉ rút được phiên đang chờ duyệt."] as const };
+      if (a.version !== parsed.data.expectedVersion) return { err: [409, "VERSION_CONFLICT", "Phiên bản không khớp."] as const };
+
+      const upd = await client.query<{ version: number }>(
+        `UPDATE auction SET state = 'draft', version = version + 1, updated_at = clock_timestamp()
+         WHERE id = $1 RETURNING version`,
+        [id],
+      );
+      return { version: upd.rows[0]!.version };
+    });
+
+    if ("err" in outcome && outcome.err) {
+      return sendError(req, reply, outcome.err[0], outcome.err[1], outcome.err[2]);
+    }
+    return reply.status(200).send({ id, state: "draft", version: outcome.version });
+  });
+
+  app.get("/v1/me/auctions", { preHandler: [requireAuth] }, async (req, reply) => {
+    const res = await pool.query(
+      `SELECT id, title, state, start_price::text AS "startPrice", increment::text,
+              starts_at AS "startsAt", ends_at AS "endsAt", version, return_reason AS "returnReason",
+              created_at AS "createdAt"
+       FROM auction
+       WHERE seller_id = $1
+       ORDER BY created_at DESC, id DESC
+       LIMIT 50`,
+      [req.actor!.id],
+    );
+    return reply.status(200).send({ items: res.rows });
+  });
+
+  app.get(
+    "/v1/moderation/queue",
+    { preHandler: [requireAuth, requireRole("moderator", "admin")] },
+    async (_req, reply) => {
+      const res = await pool.query(
+        `SELECT a.id, a.seller_id AS "sellerId", acc.display_name AS "sellerName",
+                a.title, a.description, a.start_price::text AS "startPrice", a.increment::text,
+                a.starts_at AS "startsAt", a.ends_at AS "endsAt", a.version, a.created_at AS "createdAt"
+         FROM auction a
+         JOIN account acc ON acc.id = a.seller_id
+         WHERE a.state = 'review'
+         ORDER BY a.created_at ASC, a.id ASC
+         LIMIT 50`,
+      );
+      return reply.status(200).send({ items: res.rows });
+    },
+  );
 }
