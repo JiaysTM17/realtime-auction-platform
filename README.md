@@ -110,8 +110,7 @@ realtime-auction-platform/
     ├── 02-kien-truc-va-du-lieu/                       # Kiến trúc, Schema DDL, Công cụ & Kỹ thuật, Quy chuẩn Git/Code
     ├── 03-hop-dong-api-va-su-kien/                    # Hợp đồng OpenAPI v1 & Giao thức SSE
     ├── 04-ke-hoach-va-van-hanh/                       # Kế hoạch 6 tuần, CI/CD & Runbook, Cấu hình môi trường (.env)
-    ├── 05-kiem-thu-va-nghiem-thu/                     # Ma trận truy vết, Fixture F, A01–A14 & Kịch bản k6
-    └── 99-tai-lieu-goc-docx/                          # Lưu trữ 17 tài liệu phân tích gốc v2.1
+    └── 05-kiem-thu-va-nghiem-thu/                     # Ma trận truy vết, Fixture F, A01–A14 & Kịch bản k6
 ```
 
 ---
