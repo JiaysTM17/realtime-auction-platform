@@ -30,7 +30,8 @@ label {
   margin-top: 8px;
 }
 
-input {
+input,
+select {
   width: 100%;
   box-sizing: border-box;
   padding: 8px 10px;
@@ -38,6 +39,7 @@ input {
   margin-bottom: 12px;
   border: 1px solid #555;
   border-radius: 4px;
+  background: #fff;
 }
 
 button {
