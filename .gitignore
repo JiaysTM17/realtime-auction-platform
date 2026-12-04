@@ -1,0 +1,19 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+~$*.docx
+*.tmp
+.vscode/
+.idea/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies & Build (Phase 1 Code)
+node_modules/
+dist/
+build/
+coverage/
+*.log

@@ -1,0 +1,507 @@
+openapi: 3.1.0
+info:
+  title: Nền tảng Đấu giá & Sàn giao dịch Thời gian thực — API v1
+  version: 1.0.0
+  description: |
+    Hợp đồng HTTP & SSE chính thức cho giai đoạn Pilot (v3.0 Pre-Code Baseline).
+    - Tiền tệ: Chuỗi chữ số nguyên VND (`"1"` đến `"1000000000000"`), không dấu phân cách, không số 0 đầu.
+    - Thời gian: ISO 8601 UTC (`2026-12-04T02:00:00Z`).
+    - Xác thực: HttpOnly Cookie `sid` + Header `X-CSRF-Token` cho mọi phương thức ghi.
+servers:
+  - url: /v1
+    description: API v1 Base Path
+
+components:
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: sid
+    CsrfHeader:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+
+  schemas:
+    VndAmount:
+      type: string
+      pattern: "^([1-9][0-9]{0,11}|1000000000000)$"
+      example: "125000"
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, correlationId]
+          properties:
+            code:
+              type: string
+              enum:
+                - INVALID_INPUT
+                - BID_TOO_LOW
+                - AUTH_REQUIRED
+                - FORBIDDEN
+                - NOT_FOUND
+                - AUCTION_CLOSED
+                - LIMIT_REACHED
+                - NOT_STARTED
+                - ALREADY_LEADING
+                - VERSION_CONFLICT
+                - KEY_REUSED
+                - BIDDING_FROZEN
+                - RATE_LIMITED
+                - TEMPORARY_FAILURE
+            message:
+              type: string
+            minimum:
+              $ref: "#/components/schemas/VndAmount"
+            fields:
+              type: object
+              additionalProperties:
+                type: string
+            correlationId:
+              type: string
+
+    AuctionSnapshot:
+      type: object
+      required:
+        [id, title, description, sellerAlias, version, state, displayState, startPrice, increment, bidAvailability, startsAt, endsAt, serverTime, imageIds]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        sellerAlias: { type: string }
+        version: { type: integer, minimum: 1 }
+        state: { type: string, enum: [draft, review, approved, sold, expired, cancelled] }
+        displayState: { type: string, enum: [draft, review, scheduled, live, closing, sold, expired, cancelled] }
+        startPrice: { $ref: "#/components/schemas/VndAmount" }
+        increment: { $ref: "#/components/schemas/VndAmount" }
+        currentPrice:
+          oneOf:
+            - $ref: "#/components/schemas/VndAmount"
+            - type: "null"
+        leadingBidId:
+          type: [string, "null"]
+          format: uuid
+        minimum:
+          oneOf:
+            - $ref: "#/components/schemas/VndAmount"
+            - type: "null"
+        bidAvailability:
+          type: string
+          enum: [NOT_AVAILABLE, NOT_STARTED, OPEN, LIMIT_REACHED, AUCTION_CLOSED, CANCELLED]
+        publicCancelReason: { type: [string, "null"] }
+        imageIds:
+          type: array
+          items: { type: string, format: uuid }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        serverTime: { type: string, format: date-time }
+
+    BidRecord:
+      type: object
+      required: [bidId, bidderAlias, amount, version, acceptedAt]
+      properties:
+        bidId: { type: string, format: uuid }
+        bidderAlias: { type: string, example: "Người đấu #A3F1" }
+        amount: { $ref: "#/components/schemas/VndAmount" }
+        version: { type: integer }
+        acceptedAt: { type: string, format: date-time }
+
+    OrderRecord:
+      type: object
+      required: [id, auctionId, winningBidId, finalAmount, status, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        auctionId: { type: string, format: uuid }
+        winningBidId: { type: string, format: uuid }
+        buyerId: { type: string, format: uuid }
+        sellerId: { type: string, format: uuid }
+        finalAmount: { $ref: "#/components/schemas/VndAmount" }
+        status: { type: string, enum: [new, completed, cancelled] }
+        resolveReason: { type: [string, "null"] }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+paths:
+  /sessions:
+    post:
+      summary: Đăng nhập tài khoản được mời
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [loginId, password]
+              properties:
+                loginId: { type: string }
+                password: { type: string, format: password }
+      responses:
+        "200":
+          description: Đăng nhập thành công, thiết lập cookie HttpOnly sid và trả csrfToken
+        "401":
+          description: Sai thông tin hoặc tài khoản bị khóa
+
+  /sessions/current:
+    get:
+      summary: Lấy thông tin tài khoản hiện tại & CSRF token
+      security: [{ SessionCookie: [] }]
+      responses:
+        "200": { description: Thông tin phiên hợp lệ }
+        "401": { description: Chưa đăng nhập hoặc phiên đã thu hồi }
+    delete:
+      summary: Đăng xuất và thu hồi phiên hiện tại
+      security: [{ SessionCookie: [], CsrfHeader: [] }]
+      responses:
+        "204": { description: Đã đăng xuất }
+
+  /images:
+    post:
+      summary: Tải ảnh lên (JPEG/PNG <= 5 MB), kiểm tra magic bytes & xóa EXIF
+      security: [{ SessionCookie: [], CsrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "201": { description: Trả imageId và status ready }
+        "422": { description: Sai định dạng hoặc vượt quá 5 MB }
+
+  /images/{id}:
+    get:
+      summary: Đọc ảnh đã xử lý (kiểm quyền chủ sở hữu nếu là ảnh nháp)
+      security: [{ SessionCookie: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Nội dung ảnh JPEG/PNG }
+        "404": { description: Không tồn tại hoặc không có quyền xem ảnh nháp }
+
+  /auctions:
+    get:
+      summary: Danh sách phiên công khai trong Pilot (phân trang cursor)
+      security: [{ SessionCookie: [] }]
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: state
+          in: query
+          schema: { type: string, enum: [scheduled, live, closing, sold, expired, cancelled] }
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200": { description: Danh sách phiên + nextCursor }
+    post:
+      summary: Tạo bản nháp phiên đấu giá mới
+      security: [{ SessionCookie: [], CsrfHeader: [] }]
+      responses:
+        "201": { description: Đã tạo bản nháp }
+
+  /auctions/{id}:
+    get:
+      summary: Lấy snapshot chi tiết phiên đấu giá
+      security: [{ SessionCookie: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Snapshot phiên
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuctionSnapshot" }
+        "404": { description: Không tìm thấy hoặc bản nháp của người khác }
+    patch:
+      summary: Cập nhật bản nháp (kiểm expectedVersion)
+      security: [{ SessionCookie: [], CsrfHeader: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Cập nhật thành công }
+        "409": { description: VERSION_CONFLICT hoặc phiên đã khóa sau duyệt }
+
+  /auctions/{id}/submit:
+    post:
+      summary: Gửi phiên nháp vào hàng chờ kiểm duyệt
+      security: [{ SessionCookie: [], CsrfHeader: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Chuyển sang trạng thái review }
+        "422": { description: Thiếu ảnh hoặc sai lịch/giá }
+
+  /auctions/{id}/withdraw:
+    post:
+      summary: Người bán rút phiên đang chờ duyệt về nháp
+      security: [{ SessionCookie: [], CsrfHeader: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Đã rút về draft }
+
+  /auctions/{id}/moderation:
+    post:
+      summary: Kiểm duyệt viên duyệt, trả về nháp, hoặc hủy phiên (cấm tự duyệt)
+      security: [{ SessionCookie: [], CsrfHeader: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, expectedVersion]
+              properties:
+                action: { type: string, enum: [approve, return, cancel] }
+                expectedVersion: { type: integer, minimum: 1 }
+                reason: { type: string }
+                publicReason: { type: string }
+      responses:
+        "200": { description: Đã cập nhật trạng thái }
+        "403": { description: Kiểm duyệt viên tự duyệt phiên của mình hoặc thiếu quyền }
+
+  /auctions/{id}/bids:
+    post:
+      summary: Đặt giá mới (bắt buộc Idempotency-Key)
+      security: [{ SessionCookie: [], CsrfHeader: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount: { $ref: "#/components/schemas/VndAmount" }
+      responses:
+        "201":
+          description: Đặt giá thành công (hoặc trả lại kết quả cũ nếu trùng Idempotency-Key)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bidId, amount, version, acceptedAt]
+                properties:
+                  bidId: { type: string, format: uuid }
+                  amount: { $ref: "#/components/schemas/VndAmount" }
+                  version: { type: integer }
+                  acceptedAt: { type: string, format: date-time }
+        "409": { description: AUCTION_CLOSED / LIMIT_REACHED / NOT_STARTED / ALREADY_LEADING / KEY_REUSED }
+        "422": { description: BID_TOO_LOW kèm minimum mới }
+        "429": { description: RATE_LIMITED kèm Retry-After }
+        "503": { description: BIDDING_FROZEN (cờ khẩn cấp đang bật) hoặc TEMPORARY_FAILURE }
+    get:
+      summary: Lịch sử giá đặt của phiên (ẩn danh bằng bí danh, mới nhất trước)
+      security: [{ SessionCookie: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: cursor
+          in: query
+          schema: { type: string }
+      responses:
+        "200": { description: Danh sách BidRecord }
+
+  /auctions/{id}/events:
+    get:
+      summary: Luồng SSE cập nhật giá và trạng thái phiên thời gian thực
+      security: [{ SessionCookie: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: Last-Event-ID
+          in: header
+          schema: { type: string }
+      responses:
+        "200":
+          description: text/event-stream (snapshot, auction.updated, heartbeat, stream.revoked)
+
+  /me/auctions:
+    get:
+      summary: Danh sách phiên của tôi (mọi trạng thái)
+      security: [{ SessionCookie: [] }]
+      responses:
+        "200": { description: Danh sách phiên }
+
+  /moderation/queue:
+    get:
+      summary: Hàng chờ kiểm duyệt
+      security: [{ SessionCookie: [] }]
+      responses:
+        "200": { description: Danh sách phiên trạng thái review }
+
+  /me/orders:
+    get:
+      summary: Đơn mô phỏng của tôi (lọc theo auctionId nếu cần)
+      security: [{ SessionCookie: [] }]
+      parameters:
+        - name: auctionId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: cursor
+          in: query
+          schema: { type: string }
+      responses:
+        "200": { description: Danh sách OrderRecord }
+
+  /orders/{id}:
+    get:
+      summary: Chi tiết đơn mô phỏng (chỉ buyer, seller, operations)
+      security: [{ SessionCookie: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Chi tiết đơn
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderRecord" }
+        "404": { description: Không tồn tại hoặc ngoài phạm vi quyền }
+
+  /orders/{id}/resolve:
+    post:
+      summary: Vận hành chốt hoàn tất hoặc hủy đơn mô phỏng (expectedVersion)
+      security: [{ SessionCookie: [], CsrfHeader: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, reason, expectedVersion]
+              properties:
+                action: { type: string, enum: [complete, cancel] }
+                reason: { type: string, minLength: 5 }
+                expectedVersion: { type: integer, minimum: 1 }
+      responses:
+        "200": { description: Đã xử lý đơn và tăng version }
+        "409": { description: VERSION_CONFLICT }
+
+  /operations/audit:
+    get:
+      summary: Tra soát nhật ký audit theo entityId hoặc correlationId
+      security: [{ SessionCookie: [] }]
+      parameters:
+        - name: entityId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: correlationId
+          in: query
+          schema: { type: string }
+        - name: cursor
+          in: query
+          schema: { type: string }
+      responses:
+        "200": { description: Danh sách bản ghi audit }
+
+  /invites/accept:
+    post:
+      summary: Thành viên được mời kích hoạt tài khoản và đặt mật khẩu lần đầu
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: { type: string }
+                password: { type: string, minLength: 10 }
+      responses:
+        "200": { description: Kích hoạt thành công }
+        "400": { description: Token không hợp lệ hoặc đã hết hạn }
+
+  /operations/accounts/{id}/lock:
+    post:
+      summary: Quản trị viên khóa tài khoản và thu hồi ngay toàn bộ session/SSE
+      security: [{ SessionCookie: [], CsrfHeader: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 5 }
+      responses:
+        "200": { description: Đã khóa tài khoản và ghi audit }
+
+  /operations/flags/{key}:
+    post:
+      summary: Vận hành bật/tắt cờ khẩn cấp (vd bidding_frozen)
+      security: [{ SessionCookie: [], CsrfHeader: [] }]
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string, enum: [bidding_frozen] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 5 }
+      responses:
+        "200": { description: Đã cập nhật cờ và ghi audit }
