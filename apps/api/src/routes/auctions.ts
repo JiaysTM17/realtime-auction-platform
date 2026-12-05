@@ -368,7 +368,7 @@ export async function auctionRoutes(app: FastifyInstance): Promise<void> {
           `UPDATE auction
            SET state = $1,
                version = version + 1,
-               return_reason = CASE WHEN $1 = 'draft' THEN $2 ELSE return_reason END,
+               return_reason = CASE WHEN $1 = 'draft' THEN $2 WHEN $1 = 'approved' THEN NULL ELSE return_reason END,
                public_cancel_reason = CASE WHEN $1 = 'cancelled' THEN $3 ELSE public_cancel_reason END,
                updated_at = clock_timestamp()
            WHERE id = $4

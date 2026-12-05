@@ -173,4 +173,15 @@ describe("@auction/api — Auctions & Images Routes", () => {
     expect(res.statusCode).toBe(422);
     expect(res.json().error.code).toBe("INVALID_INPUT");
   });
+
+  it("returns 404 for non-UUID auction id on submit", async () => {
+    const app = await buildApp();
+    const res = await app.inject({
+      method: "POST",
+      url: "/v1/auctions/not-a-uuid/submit",
+      payload: { expectedVersion: 1 },
+    });
+    expect(res.statusCode).toBe(404);
+    expect(res.json().error.code).toBe("NOT_FOUND");
+  });
 });

@@ -3,6 +3,7 @@ import type { Pool } from "pg";
 import { describe, expect, it, vi } from "vitest";
 import { runOrphanImageCleanup } from "./image-cleanup.js";
 import { runOutboxRelayBatch } from "./outbox-relay.js";
+import { createGuardedRunner } from "./scheduler.js";
 import { runSettlementBatch } from "./settlement.js";
 
 describe("@auction/worker — Settlement, Outbox Relay & Cleanup", () => {
@@ -151,5 +152,36 @@ describe("@auction/worker — Settlement, Outbox Relay & Cleanup", () => {
     const cleaned = await runOrphanImageCleanup(pool, 24);
     expect(cleaned).toBe(4);
     expect(pool.query).toHaveBeenCalledWith(expect.stringContaining("SET status = 'deleted'"), ["24"]);
+  });
+
+  it("createGuardedRunner skips overlapping ticks and recovers after error", async () => {
+    let releaseTask!: () => void;
+    const task = vi
+      .fn<() => Promise<void>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            releaseTask = resolve;
+          }),
+      )
+      .mockRejectedValueOnce(new Error("transient"))
+      .mockResolvedValueOnce();
+    const onError = vi.fn();
+
+    const run = createGuardedRunner(task, onError);
+
+    const first = run();
+    const overlapping = await run();
+    expect(overlapping).toBe(false);
+    expect(task).toHaveBeenCalledTimes(1);
+
+    releaseTask();
+    expect(await first).toBe(true);
+
+    expect(await run()).toBe(false);
+    expect(onError).toHaveBeenCalledTimes(1);
+
+    expect(await run()).toBe(true);
+    expect(task).toHaveBeenCalledTimes(3);
   });
 });
