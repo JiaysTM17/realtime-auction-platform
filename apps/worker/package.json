@@ -6,7 +6,7 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --pool=threads --poolOptions.threads.singleThread"
   },
   "dependencies": {
     "@auction/contracts": "workspace:*",

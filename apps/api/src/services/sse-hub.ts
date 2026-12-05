@@ -11,16 +11,24 @@ class SseHub {
   private ensureSubscriber(): Redis {
     if (this.sub) return this.sub;
     const sub = new Redis(config.REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: null });
+    sub.on("error", () => {
+      // Prevent unhandled Redis error event from crashing the API process
+    });
     sub.on("message", (channel: string, message: string) => {
       const listeners = this.channels.get(channel);
       if (!listeners || listeners.size === 0) return;
+      let parsed: SseAuctionUpdatedPayload;
       try {
-        const parsed = JSON.parse(message) as SseAuctionUpdatedPayload;
-        for (const fn of listeners) {
-          fn(parsed);
-        }
+        parsed = JSON.parse(message) as SseAuctionUpdatedPayload;
       } catch {
-        // Ignore malformed message
+        return; // Ignore malformed message
+      }
+      for (const fn of Array.from(listeners)) {
+        try {
+          fn(parsed);
+        } catch {
+          // Isolate listener errors so other SSE subscribers continue receiving events
+        }
       }
     });
     this.sub = sub;

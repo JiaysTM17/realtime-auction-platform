@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --pool=threads --poolOptions.threads.singleThread"
   },
   "dependencies": {
     "@auction/contracts": "workspace:*",
