@@ -1,6 +1,9 @@
 import type { SseAuctionUpdatedPayload } from "@auction/contracts";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { config } from "../config.js";
+
+const UuidSchema = z.string().uuid();
 import { pool } from "../db.js";
 import { sendError } from "../lib/errors.js";
 import { requireAuth } from "../middleware/auth.js";
@@ -16,6 +19,9 @@ function writeSseFrame(raw: NodeJS.WritableStream, event: string, data: unknown,
 export async function eventRoutes(app: FastifyInstance): Promise<void> {
   app.get("/v1/auctions/:id/events", { preHandler: [requireAuth] }, async (req, reply) => {
     const { id: auctionId } = req.params as { id: string };
+    if (!UuidSchema.safeParse(auctionId).success) {
+      return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy phiên đấu giá.");
+    }
     const sessionId = req.actor!.sessionId;
 
     // 1. Đăng ký kênh Pub/Sub trước và đệm thông báo trong lúc đọc snapshot từ DB
@@ -34,7 +40,13 @@ export async function eventRoutes(app: FastifyInstance): Promise<void> {
       }
     });
 
-    const snapshot = await buildAuctionSnapshot(auctionId);
+    let snapshot;
+    try {
+      snapshot = await buildAuctionSnapshot(auctionId);
+    } catch (err) {
+      await unsubscribe();
+      throw err;
+    }
     if (!snapshot || snapshot.state === "draft") {
       await unsubscribe();
       return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy phiên đấu giá.");

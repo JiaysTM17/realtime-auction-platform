@@ -5,6 +5,7 @@ import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
 import { randomUUID } from "node:crypto";
 import { config } from "./config.js";
+import { AppError, sendError } from "./lib/errors.js";
 import { authRoutes } from "./routes/auth.js";
 import { auctionRoutes } from "./routes/auctions.js";
 import { bidRoutes } from "./routes/bids.js";
@@ -21,8 +22,35 @@ export async function buildServer(): Promise<FastifyInstance> {
     },
     genReqId: (req) => {
       const incoming = req.headers["x-correlation-id"];
-      return typeof incoming === "string" && incoming.length > 0 ? incoming : randomUUID();
+      return typeof incoming === "string" &&
+        incoming.length > 0 &&
+        incoming.length <= 128 &&
+        /^[a-zA-Z0-9._-]+$/.test(incoming)
+        ? incoming
+        : randomUUID();
     },
+  });
+
+  app.addHook("onSend", async (req, reply) => {
+    reply.header("x-correlation-id", String(req.id));
+    reply.header("x-content-type-options", "nosniff");
+    reply.header("x-frame-options", "DENY");
+    reply.header("referrer-policy", "no-referrer");
+  });
+
+  app.setErrorHandler((err, req, reply) => {
+    if (err instanceof AppError) {
+      return sendError(req, reply, err.httpStatus, err.code, err.message, err.extras);
+    }
+    const fastifyErr = err as { statusCode?: number; code?: string; message?: string };
+    if (fastifyErr.statusCode === 429) {
+      return sendError(req, reply, 429, "RATE_LIMITED", "Thao tác quá nhanh, vui lòng thử lại sau.");
+    }
+    if (fastifyErr.code === "FST_REQ_FILE_TOO_LARGE") {
+      return sendError(req, reply, 422, "INVALID_INPUT", "Kích thước ảnh phải từ 1 byte đến 5 MB.");
+    }
+    req.log.error({ err, correlationId: String(req.id) }, "Unhandled server error");
+    return sendError(req, reply, 500, "TEMPORARY_FAILURE", "Lỗi hệ thống tạm thời, vui lòng thử lại sau.");
   });
 
   await app.register(cookie);
