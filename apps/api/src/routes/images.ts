@@ -3,7 +3,10 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { FastifyInstance } from "fastify";
 import sharp from "sharp";
+import { z } from "zod";
 import { config } from "../config.js";
+
+const UuidSchema = z.string().uuid();
 import { pool } from "../db.js";
 import { sendError } from "../lib/errors.js";
 import { requireAuth, requireCsrf } from "../middleware/auth.js";
@@ -83,6 +86,9 @@ export async function imageRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/v1/images/:id", { preHandler: [requireAuth] }, async (req, reply) => {
     const { id } = req.params as { id: string };
+    if (!UuidSchema.safeParse(id).success) {
+      return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy ảnh.");
+    }
     const res = await pool.query<{
       owner_id: string;
       object_key: string;
@@ -109,7 +115,16 @@ export async function imageRoutes(app: FastifyInstance): Promise<void> {
       return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy ảnh.");
     }
 
-    const bytes = await readFile(join(resolve(config.LOCAL_UPLOAD_DIR), row.object_key));
+    let bytes: Buffer;
+    try {
+      bytes = await readFile(join(resolve(config.LOCAL_UPLOAD_DIR), row.object_key));
+    } catch (err: unknown) {
+      const fsErr = err as { code?: string };
+      if (fsErr.code === "ENOENT") {
+        return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy ảnh.");
+      }
+      throw err;
+    }
     return reply.type(row.mime_type).header("Cache-Control", "private, max-age=300").send(bytes);
   });
 }

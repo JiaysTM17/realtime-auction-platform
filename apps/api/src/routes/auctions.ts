@@ -22,6 +22,8 @@ const DraftBodySchema = z.object({
   imageIds: z.array(z.string().uuid()).max(10).optional(),
 });
 
+const UuidSchema = z.string().uuid();
+
 const VersionBodySchema = z.object({
   expectedVersion: z.number().int().min(1),
 });
@@ -112,11 +114,20 @@ export async function auctionRoutes(app: FastifyInstance): Promise<void> {
     let cursorEndsAt: string | null = null;
     let cursorId: string | null = null;
     if (query.cursor) {
-      const [ts, id] = Buffer.from(query.cursor, "base64url").toString("utf8").split("|");
-      if (ts && id) {
-        cursorEndsAt = ts;
-        cursorId = id;
+      const parts = Buffer.from(query.cursor, "base64url").toString("utf8").split("|");
+      const ts = parts[0];
+      const id = parts[1];
+      if (
+        parts.length !== 2 ||
+        !ts ||
+        !id ||
+        Number.isNaN(Date.parse(ts)) ||
+        !UuidSchema.safeParse(id).success
+      ) {
+        return sendError(req, reply, 422, "INVALID_INPUT", "Cursor phân trang không hợp lệ.");
       }
+      cursorEndsAt = ts;
+      cursorId = id;
     }
 
     const res = await pool.query<{
@@ -191,6 +202,9 @@ export async function auctionRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/v1/auctions/:id", { preHandler: [requireAuth] }, async (req, reply) => {
     const { id } = req.params as { id: string };
+    if (!UuidSchema.safeParse(id).success) {
+      return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy phiên đấu giá.");
+    }
     const snap = await buildAuctionSnapshot(id);
     if (!snap) {
       return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy phiên đấu giá.");
