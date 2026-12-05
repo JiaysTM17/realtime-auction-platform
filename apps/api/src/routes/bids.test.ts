@@ -179,4 +179,32 @@ describe("@auction/api — POST /v1/auctions/:id/bids", () => {
     expect(body.acceptedAt).toBe(now.toISOString());
     expect(clientQuery).toHaveBeenCalledTimes(8);
   });
+
+  it("returns 404 for non-UUID auction id on POST and GET bids", async () => {
+    const app = await buildApp();
+    const postRes = await app.inject({
+      method: "POST",
+      url: "/v1/auctions/not-a-uuid/bids",
+      headers: { "idempotency-key": "idem-key-123456" },
+      payload: { amount: "100000" },
+    });
+    expect(postRes.statusCode).toBe(404);
+
+    const getRes = await app.inject({
+      method: "GET",
+      url: "/v1/auctions/not-a-uuid/bids",
+    });
+    expect(getRes.statusCode).toBe(404);
+  });
+
+  it("rejects non-integer cursor in GET /v1/auctions/:id/bids with 422", async () => {
+    const app = await buildApp();
+    const res = await app.inject({
+      method: "GET",
+      url: "/v1/auctions/00000000-0000-0000-0000-000000000001/bids?cursor=abc",
+    });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.code).toBe("INVALID_INPUT");
+    expect(poolQueryMock).not.toHaveBeenCalled();
+  });
 });

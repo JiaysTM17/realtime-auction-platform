@@ -139,4 +139,38 @@ describe("@auction/api — Auctions & Images Routes", () => {
     expect(res.statusCode).toBe(404);
     expect(res.json().error.code).toBe("NOT_FOUND");
   });
+
+  it("rejects auction submit when endsAt <= startsAt with 422 INVALID_INPUT", async () => {
+    const auctionId = "00000000-0000-0000-0000-000000000077";
+    withTransactionMock.mockImplementationOnce(async (fn) => {
+      const client = {
+        query: vi.fn().mockResolvedValueOnce({
+          rows: [
+            {
+              seller_id: "00000000-0000-0000-0000-000000000010",
+              state: "draft",
+              version: 1,
+              title: "Valid Auction Title",
+              description: "Valid description with more than twenty characters.",
+              start_price: "100000",
+              increment: "10000",
+              starts_at: new Date("2026-12-10T05:00:00Z"),
+              ends_at: new Date("2026-12-10T04:00:00Z"),
+              img_count: "1",
+            },
+          ],
+        }),
+      };
+      return fn(client);
+    });
+
+    const app = await buildApp();
+    const res = await app.inject({
+      method: "POST",
+      url: `/v1/auctions/${auctionId}/submit`,
+      payload: { expectedVersion: 1 },
+    });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error.code).toBe("INVALID_INPUT");
+  });
 });

@@ -9,10 +9,13 @@ import {
 import { computeDisplayAndAvailability, validateBidPlacement } from "@auction/domain";
 import type { FastifyInstance } from "fastify";
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import { pool, withTransaction } from "../db.js";
 import { sha256Hex } from "../lib/crypto.js";
 import { sendError } from "../lib/errors.js";
 import { requireAuth, requireCsrf } from "../middleware/auth.js";
+
+const UuidSchema = z.string().uuid();
 
 export async function bidRoutes(app: FastifyInstance): Promise<void> {
   app.post(
@@ -29,6 +32,9 @@ export async function bidRoutes(app: FastifyInstance): Promise<void> {
     },
     async (req, reply) => {
       const { id: auctionId } = req.params as { id: string };
+      if (!UuidSchema.safeParse(auctionId).success) {
+        return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy phiên đấu giá.");
+      }
       const actorId = req.actor!.id;
 
       const idempotencyKey = req.headers["idempotency-key"];
@@ -249,9 +255,19 @@ export async function bidRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/v1/auctions/:id/bids", { preHandler: [requireAuth] }, async (req, reply) => {
     const { id: auctionId } = req.params as { id: string };
+    if (!UuidSchema.safeParse(auctionId).success) {
+      return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy phiên đấu giá.");
+    }
     const query = req.query as { cursor?: string; limit?: string };
     const limit = Math.min(Math.max(Number(query.limit ?? 20) || 20, 1), 100);
-    const cursorVersion = query.cursor ? Number(query.cursor) : null;
+    let cursorVersion: number | null = null;
+    if (query.cursor !== undefined) {
+      const parsedCursor = Number(query.cursor);
+      if (!Number.isInteger(parsedCursor) || parsedCursor < 1) {
+        return sendError(req, reply, 422, "INVALID_INPUT", "Cursor phân trang không hợp lệ.");
+      }
+      cursorVersion = parsedCursor;
+    }
 
     const res = await pool.query<{
       id: string;

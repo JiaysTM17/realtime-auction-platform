@@ -259,6 +259,9 @@ export async function auctionRoutes(app: FastifyInstance): Promise<void> {
 
   app.post("/v1/auctions/:id/submit", { preHandler: [requireAuth, requireCsrf] }, async (req, reply) => {
     const { id } = req.params as { id: string };
+    if (!UuidSchema.safeParse(id).success) {
+      return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy phiên.");
+    }
     const parsed = VersionBodySchema.safeParse(req.body);
     if (!parsed.success) {
       return sendError(req, reply, 422, "INVALID_INPUT", "Thiếu expectedVersion.");
@@ -289,6 +292,9 @@ export async function auctionRoutes(app: FastifyInstance): Promise<void> {
       if (!a.title || a.title.trim().length < 5 || !a.description || a.description.trim().length < 20 || !a.start_price || !a.increment || !a.starts_at || !a.ends_at || Number(a.img_count) < 1) {
         return { err: [422, "INVALID_INPUT", "Phiên gửi duyệt phải đủ tiêu đề, mô tả, giá, lịch và ít nhất 1 ảnh hợp lệ."] as const };
       }
+      if (a.ends_at.getTime() <= a.starts_at.getTime()) {
+        return { err: [422, "INVALID_INPUT", "Thời điểm kết thúc phải sau thời điểm bắt đầu."] as const };
+      }
 
       const upd = await client.query<{ version: number }>(
         `UPDATE auction SET state = 'review', version = version + 1, updated_at = clock_timestamp()
@@ -309,6 +315,9 @@ export async function auctionRoutes(app: FastifyInstance): Promise<void> {
     { preHandler: [requireAuth, requireCsrf, requireRole("moderator", "admin")] },
     async (req, reply) => {
       const { id } = req.params as { id: string };
+      if (!UuidSchema.safeParse(id).success) {
+        return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy phiên.");
+      }
       const parsed = ModerationInputSchema.safeParse(req.body);
       if (!parsed.success) {
         return sendError(req, reply, 422, "INVALID_INPUT", "Dữ liệu kiểm duyệt không hợp lệ.");
@@ -414,6 +423,9 @@ export async function auctionRoutes(app: FastifyInstance): Promise<void> {
 
   app.patch("/v1/auctions/:id", { preHandler: [requireAuth, requireCsrf] }, async (req, reply) => {
     const { id } = req.params as { id: string };
+    if (!UuidSchema.safeParse(id).success) {
+      return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy phiên.");
+    }
     const PatchBody = DraftBodySchema.extend({ expectedVersion: z.number().int().min(1) });
     const parsed = PatchBody.safeParse(req.body);
     if (!parsed.success) {
@@ -464,6 +476,9 @@ export async function auctionRoutes(app: FastifyInstance): Promise<void> {
 
   app.post("/v1/auctions/:id/withdraw", { preHandler: [requireAuth, requireCsrf] }, async (req, reply) => {
     const { id } = req.params as { id: string };
+    if (!UuidSchema.safeParse(id).success) {
+      return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy phiên.");
+    }
     const parsed = VersionBodySchema.safeParse(req.body);
     if (!parsed.success) {
       return sendError(req, reply, 422, "INVALID_INPUT", "Thiếu expectedVersion.");
