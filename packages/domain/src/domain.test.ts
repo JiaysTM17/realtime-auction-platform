@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   canModerateAuction,
   computeDisplayAndAvailability,
+  computeNextMinimum,
+  formatVnd,
+  parseVndAmount,
   PILOT_MAX_VND,
   validateBidPlacement,
 } from "./index.js";
@@ -131,5 +134,116 @@ describe("@auction/domain — Core Auction Rules", () => {
       expect(low.minimum).toBe("125000");
     }
     expect(PILOT_MAX_VND).toBe(1_000_000_000_000n);
+  });
+
+  it("parseVndAmount & formatVnd validate integer bounds [1, 10^12]", () => {
+    expect(parseVndAmount("1")).toBe(1n);
+    expect(parseVndAmount("1000000000000")).toBe(1_000_000_000_000n);
+    expect(parseVndAmount("0")).toBeNull();
+    expect(parseVndAmount("-500")).toBeNull();
+    expect(parseVndAmount("100.5")).toBeNull();
+    expect(parseVndAmount("01000")).toBeNull();
+    expect(parseVndAmount("1000000000001")).toBeNull();
+    expect(formatVnd(150_000n)).toContain("đ");
+    expect(computeNextMinimum(100_000n, 10_000n, null)).toBe(100_000n);
+    expect(computeNextMinimum(100_000n, 10_000n, 100_000n)).toBe(110_000n);
+    expect(computeNextMinimum(100_000n, 10_000n, 999_999_999_999n)).toBeNull();
+  });
+
+  it("computeDisplayAndAvailability maps all auction states accurately", () => {
+    const base = {
+      startsAt,
+      endsAt,
+      now: new Date("2026-12-04T02:05:00Z"),
+      startPrice: 100_000n,
+      increment: 10_000n,
+      currentPrice: null,
+    };
+    expect(computeDisplayAndAvailability({ ...base, state: "draft" })).toEqual({
+      displayState: "draft",
+      bidAvailability: "NOT_AVAILABLE",
+      minimum: null,
+    });
+    expect(computeDisplayAndAvailability({ ...base, state: "review" })).toEqual({
+      displayState: "review",
+      bidAvailability: "NOT_AVAILABLE",
+      minimum: null,
+    });
+    expect(computeDisplayAndAvailability({ ...base, state: "sold" })).toEqual({
+      displayState: "sold",
+      bidAvailability: "AUCTION_CLOSED",
+      minimum: null,
+    });
+    expect(computeDisplayAndAvailability({ ...base, state: "expired" })).toEqual({
+      displayState: "expired",
+      bidAvailability: "AUCTION_CLOSED",
+      minimum: null,
+    });
+    expect(computeDisplayAndAvailability({ ...base, state: "cancelled" })).toEqual({
+      displayState: "cancelled",
+      bidAvailability: "CANCELLED",
+      minimum: null,
+    });
+    expect(
+      computeDisplayAndAvailability({
+        ...base,
+        state: "approved",
+        now: new Date("2026-12-04T01:55:00Z"),
+      }),
+    ).toEqual({
+      displayState: "scheduled",
+      bidAvailability: "NOT_STARTED",
+      minimum: null,
+    });
+    expect(
+      computeDisplayAndAvailability({
+        ...base,
+        state: "approved",
+        now: new Date("2026-12-04T02:10:00Z"),
+      }),
+    ).toEqual({
+      displayState: "closing",
+      bidAvailability: "AUCTION_CLOSED",
+      minimum: null,
+    });
+    expect(computeDisplayAndAvailability({ ...base, state: "approved" })).toEqual({
+      displayState: "live",
+      bidAvailability: "OPEN",
+      minimum: "100000",
+    });
+  });
+
+  it("rejects invalid bid amount formats and non-approved auction states", () => {
+    const invalid = validateBidPlacement({
+      state: "approved",
+      startsAt,
+      endsAt,
+      now: new Date("2026-12-04T02:01:00Z"),
+      sellerId: "S",
+      actorId: "B",
+      leadingBidderId: null,
+      startPrice: 100_000n,
+      increment: 10_000n,
+      currentPrice: null,
+      bidAmountRaw: "0",
+    });
+    expect(invalid.ok).toBe(false);
+    if (!invalid.ok) expect(invalid.code).toBe("INVALID_INPUT");
+
+    const closedState = validateBidPlacement({
+      state: "cancelled",
+      startsAt,
+      endsAt,
+      now: new Date("2026-12-04T02:01:00Z"),
+      sellerId: "S",
+      actorId: "B",
+      leadingBidderId: null,
+      startPrice: 100_000n,
+      increment: 10_000n,
+      currentPrice: null,
+      bidAmountRaw: "100000",
+    });
+    expect(closedState.ok).toBe(false);
+    if (!closedState.ok) expect(closedState.code).toBe("AUCTION_CLOSED");
   });
 });

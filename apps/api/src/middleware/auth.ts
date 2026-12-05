@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import type { AccountRole } from "@auction/contracts";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { config } from "../config.js";
@@ -69,7 +70,13 @@ export async function requireCsrf(req: FastifyRequest, reply: FastifyReply): Pro
     return;
   }
   const csrfHeader = req.headers["x-csrf-token"];
-  if (typeof csrfHeader !== "string" || csrfHeader !== req.actor.csrfSecret) {
+  if (typeof csrfHeader !== "string") {
+    sendError(req, reply, 403, "FORBIDDEN", "Thiếu hoặc sai mã CSRF token.");
+    return;
+  }
+  const expectedBuf = Buffer.from(req.actor.csrfSecret, "utf8");
+  const actualBuf = Buffer.from(csrfHeader, "utf8");
+  if (expectedBuf.length !== actualBuf.length || !timingSafeEqual(expectedBuf, actualBuf)) {
     sendError(req, reply, 403, "FORBIDDEN", "Thiếu hoặc sai mã CSRF token.");
   }
 }

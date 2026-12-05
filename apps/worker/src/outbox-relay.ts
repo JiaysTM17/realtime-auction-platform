@@ -19,11 +19,22 @@ export async function runOutboxRelayBatch(pool: Pool, redis: Redis): Promise<num
        FOR UPDATE SKIP LOCKED`,
     );
 
+    if (res.rows.length === 0) {
+      await client.query("COMMIT");
+      return 0;
+    }
+
+    const publishedIds: string[] = [];
     for (const row of res.rows) {
       await redis.publish(`auction:${row.auction_id}:events`, JSON.stringify(row.payload));
-      await client.query(`UPDATE outbox SET published_at = clock_timestamp() WHERE id = $1`, [row.id]);
+      publishedIds.push(row.id);
       published++;
     }
+
+    await client.query(
+      `UPDATE outbox SET published_at = clock_timestamp() WHERE id = ANY($1::bigint[])`,
+      [publishedIds],
+    );
 
     await client.query("COMMIT");
     return published;
