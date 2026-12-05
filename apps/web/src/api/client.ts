@@ -23,7 +23,8 @@ export async function apiFetch<T>(
   if (options.body && !(options.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
-  if (csrfTokenMemory && options.method && options.method !== "GET") {
+  const method = (options.method ?? "GET").toUpperCase();
+  if (csrfTokenMemory && method !== "GET" && method !== "HEAD") {
     headers.set("X-CSRF-Token", csrfTokenMemory);
   }
   if (options.idempotencyKey) {
@@ -40,9 +41,22 @@ export async function apiFetch<T>(
     return undefined as T;
   }
 
-  const data = await res.json();
-  if (!res.ok) {
-    throw new ApiClientError(res.status, data.error);
+  const rawText = await res.text();
+  let data: { error?: ErrorResponse["error"] } | null = null;
+  if (rawText) {
+    try {
+      data = JSON.parse(rawText) as { error?: ErrorResponse["error"] };
+    } catch {
+      data = null;
+    }
   }
-  return data as T;
+  if (!res.ok) {
+    const fallbackError: ErrorResponse["error"] = {
+      code: "TEMPORARY_FAILURE",
+      message: res.statusText || "Lỗi kết nối máy chủ.",
+      correlationId: res.headers.get("x-correlation-id") ?? "unknown",
+    };
+    throw new ApiClientError(res.status, data?.error ?? fallbackError);
+  }
+  return (data ?? undefined) as T;
 }
