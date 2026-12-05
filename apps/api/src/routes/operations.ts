@@ -21,12 +21,17 @@ const FlagBody = z.object({
   reason: z.string().min(5),
 });
 
+const UuidSchema = z.string().uuid();
+
 export async function operationRoutes(app: FastifyInstance): Promise<void> {
   app.get(
     "/v1/operations/audit",
     { preHandler: [requireAuth, requireRole("operations", "admin")] },
     async (req, reply) => {
       const query = req.query as { entityId?: string; correlationId?: string };
+      if (query.entityId !== undefined && !UuidSchema.safeParse(query.entityId).success) {
+        return sendError(req, reply, 422, "INVALID_INPUT", "entityId không hợp lệ.");
+      }
       const res = await pool.query(
         `SELECT id, actor_type, actor_id, action, entity_type, entity_id,
                 version_before, version_after, reason, public_reason, correlation_id, created_at
@@ -46,6 +51,12 @@ export async function operationRoutes(app: FastifyInstance): Promise<void> {
     { preHandler: [requireAuth, requireCsrf, requireRole("admin")] },
     async (req, reply) => {
       const { id } = req.params as { id: string };
+      if (!UuidSchema.safeParse(id).success) {
+        return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy tài khoản.");
+      }
+      if (id === req.actor!.id) {
+        return sendError(req, reply, 403, "FORBIDDEN", "Không thể tự khóa tài khoản quản trị đang đăng nhập.");
+      }
       const parsed = LockAccountBody.safeParse(req.body);
       if (!parsed.success) {
         return sendError(req, reply, 422, "INVALID_INPUT", "Vui lòng nhập lý do khóa tài khoản.");
@@ -123,23 +134,31 @@ export async function operationRoutes(app: FastifyInstance): Promise<void> {
       const tokenHash = sha256Hex(rawToken);
       const accountId = randomUUID();
 
-      await withTransaction(async (client) => {
-        await client.query(
-          `INSERT INTO account (id, login_id, display_name, role, status)
-           VALUES ($1, $2, $3, $4, 'invited')`,
-          [accountId, parsed.data.loginId, parsed.data.displayName, parsed.data.role],
-        );
-        await client.query(
-          `INSERT INTO invite_token (account_id, token_hash, expires_at, created_by)
-           VALUES ($1, $2, clock_timestamp() + interval '72 hours', $3)`,
-          [accountId, tokenHash, req.actor!.id],
-        );
-        await client.query(
-          `INSERT INTO audit (actor_type, actor_id, action, entity_type, entity_id, correlation_id)
-           VALUES ('user', $1, 'account.invite', 'account', $2, $3)`,
-          [req.actor!.id, accountId, String(req.id)],
-        );
-      });
+      try {
+        await withTransaction(async (client) => {
+          await client.query(
+            `INSERT INTO account (id, login_id, display_name, role, status)
+             VALUES ($1, $2, $3, $4, 'invited')`,
+            [accountId, parsed.data.loginId, parsed.data.displayName, parsed.data.role],
+          );
+          await client.query(
+            `INSERT INTO invite_token (account_id, token_hash, expires_at, created_by)
+             VALUES ($1, $2, clock_timestamp() + interval '72 hours', $3)`,
+            [accountId, tokenHash, req.actor!.id],
+          );
+          await client.query(
+            `INSERT INTO audit (actor_type, actor_id, action, entity_type, entity_id, correlation_id)
+             VALUES ('user', $1, 'account.invite', 'account', $2, $3)`,
+            [req.actor!.id, accountId, String(req.id)],
+          );
+        });
+      } catch (err: unknown) {
+        const pgErr = err as { code?: string };
+        if (pgErr.code === "23505") {
+          return sendError(req, reply, 409, "VERSION_CONFLICT", "Tên đăng nhập đã tồn tại.");
+        }
+        throw err;
+      }
 
       return reply.status(201).send({ accountId, inviteToken: rawToken });
     },

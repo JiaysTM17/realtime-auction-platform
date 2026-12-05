@@ -1,8 +1,11 @@
 import { ResolveOrderInputSchema, type OrderRecord, type VndAmount } from "@auction/contracts";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import { pool, withTransaction } from "../db.js";
 import { sendError } from "../lib/errors.js";
 import { requireAuth, requireCsrf, requireRole } from "../middleware/auth.js";
+
+const UuidSchema = z.string().uuid();
 
 function mapOrder(r: {
   id: string;
@@ -35,6 +38,9 @@ function mapOrder(r: {
 export async function orderRoutes(app: FastifyInstance): Promise<void> {
   app.get("/v1/me/orders", { preHandler: [requireAuth] }, async (req, reply) => {
     const query = req.query as { auctionId?: string };
+    if (query.auctionId !== undefined && !UuidSchema.safeParse(query.auctionId).success) {
+      return sendError(req, reply, 422, "INVALID_INPUT", "auctionId không hợp lệ.");
+    }
     const actorId = req.actor!.id;
 
     const res = await pool.query(
@@ -53,6 +59,9 @@ export async function orderRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/v1/orders/:id", { preHandler: [requireAuth] }, async (req, reply) => {
     const { id } = req.params as { id: string };
+    if (!UuidSchema.safeParse(id).success) {
+      return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy đơn hàng.");
+    }
     const res = await pool.query(
       `SELECT id, auction_id, winning_bid_id, buyer_id, seller_id,
               final_amount::text, status, resolve_reason, version, created_at, updated_at
@@ -79,6 +88,9 @@ export async function orderRoutes(app: FastifyInstance): Promise<void> {
     { preHandler: [requireAuth, requireCsrf, requireRole("operations", "admin")] },
     async (req, reply) => {
       const { id } = req.params as { id: string };
+      if (!UuidSchema.safeParse(id).success) {
+        return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy đơn hàng.");
+      }
       const parsed = ResolveOrderInputSchema.safeParse(req.body);
       if (!parsed.success) {
         return sendError(req, reply, 422, "INVALID_INPUT", "Dữ liệu xử lý đơn không hợp lệ.");
