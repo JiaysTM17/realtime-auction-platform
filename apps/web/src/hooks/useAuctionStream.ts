@@ -8,6 +8,23 @@ import { apiFetch } from "../api/client";
 
 export type StreamStatus = "connecting" | "connected" | "syncing" | "revoked";
 
+export function safeParseSseJson<T>(raw: string): T | null {
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function applyAuctionUpdate(
+  currentVersion: number,
+  upd: SseAuctionUpdatedPayload,
+): "stale" | "gap" | "apply" {
+  if (upd.version <= currentVersion) return "stale";
+  if (upd.version > currentVersion + 1) return "gap";
+  return "apply";
+}
+
 export function useAuctionStream(auctionId: string) {
   const [snapshot, setSnapshot] = useState<AuctionSnapshot | null>(null);
   const [bids, setBids] = useState<BidRecord[]>([]);
@@ -59,7 +76,8 @@ export function useAuctionStream(auctionId: string) {
       es = new EventSource(`/v1/auctions/${auctionId}/events`, { withCredentials: true });
 
       es.addEventListener("snapshot", (ev) => {
-        const snap = JSON.parse((ev as MessageEvent).data) as AuctionSnapshot;
+        const snap = safeParseSseJson<AuctionSnapshot>((ev as MessageEvent).data);
+        if (!snap) return;
         versionRef.current = snap.version;
         setSnapshot(snap);
         setStreamStatus("connected");
@@ -68,13 +86,12 @@ export function useAuctionStream(auctionId: string) {
       });
 
       es.addEventListener("auction.updated", (ev) => {
-        const upd = JSON.parse((ev as MessageEvent).data) as SseAuctionUpdatedPayload;
+        const upd = safeParseSseJson<SseAuctionUpdatedPayload>((ev as MessageEvent).data);
+        if (!upd) return;
         resetWatchdog();
-        // Chống lùi version
-        if (upd.version <= versionRef.current) return;
-
-        // Phát hiện hụt sự kiện (Gap Detection)
-        if (upd.version > versionRef.current + 1) {
+        const decision = applyAuctionUpdate(versionRef.current, upd);
+        if (decision === "stale") return;
+        if (decision === "gap") {
           void refreshSnapshot();
           return;
         }
@@ -101,7 +118,8 @@ export function useAuctionStream(auctionId: string) {
       });
 
       es.addEventListener("heartbeat", (ev) => {
-        const hb = JSON.parse((ev as MessageEvent).data) as { dbVersion: number };
+        const hb = safeParseSseJson<{ dbVersion: number }>((ev as MessageEvent).data);
+        if (!hb) return;
         setStreamStatus("connected");
         resetWatchdog();
         if (hb.dbVersion > versionRef.current) {
@@ -110,6 +128,7 @@ export function useAuctionStream(auctionId: string) {
       });
 
       es.addEventListener("stream.revoked", () => {
+        closed = true;
         setStreamStatus("revoked");
         if (watchdog) clearTimeout(watchdog);
         es?.close();
