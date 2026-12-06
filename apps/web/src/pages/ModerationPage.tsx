@@ -210,7 +210,9 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
             />
           </div>
         </div>
-        <button type="submit">Hủy phiên ngay</button>
+        <button type="submit" className="btn-danger">
+          Hủy phiên ngay
+        </button>
       </form>
     </section>
   );

@@ -29,6 +29,13 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
   const confirmBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
+    setActiveImageIdx(0);
+    setMyLatestBid(null);
+    setStatusMessage(null);
+    setErrorMessage(null);
+  }, [auctionId]);
+
+  useEffect(() => {
     const t = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
@@ -332,7 +339,13 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
               onChange={(e) => setAmountInput(e.target.value)}
               placeholder={snapshot.minimum ?? "Nhập số tiền"}
               disabled={!canBid}
+              style={{ marginBottom: 6 }}
             />
+            {amountInput.replace(/\D/g, "") && (
+              <p className="muted mono" style={{ marginTop: 0, marginBottom: 12, fontSize: "0.82rem" }}>
+                Giá trị đọc: <strong>{formatVnd(amountInput.replace(/\D/g, ""))}</strong>
+              </p>
+            )}
             <button
               ref={bidBtnRef}
               type="button"

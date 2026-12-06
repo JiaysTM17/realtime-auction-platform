@@ -463,6 +463,17 @@ button.btn-active {
   border-color: var(--obsidian);
 }
 
+button.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+button.btn-danger:hover:not(:disabled) {
+  background: #991b1b;
+  border-color: #991b1b;
+}
+
 button:disabled {
   opacity: 0.5;
   cursor: not-allowed;

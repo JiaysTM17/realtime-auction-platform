@@ -169,7 +169,7 @@ export function OperationsPage() {
             Kích hoạt <code>bidding_frozen</code> để tạm khóa toàn bộ lệnh đặt giá mới trên sàn khi cần đối soát kỹ thuật.
           </p>
           <div className="modal-actions" style={{ justifyContent: "flex-start", flexWrap: "wrap", marginTop: 18 }}>
-            <button type="button" onClick={() => void handleToggleFreeze(true)}>
+            <button type="button" className="btn-danger" onClick={() => void handleToggleFreeze(true)}>
               Bật cờ dừng đặt giá
             </button>
             <button type="button" className="btn-ghost" onClick={() => void handleToggleFreeze(false)}>
@@ -236,7 +236,7 @@ export function OperationsPage() {
             onChange={(e) => setLockReason(e.target.value)}
             placeholder="Vi phạm quy chế hoặc yêu cầu bảo mật..."
           />
-          <button type="button" onClick={() => void handleLockAccount()}>
+          <button type="button" className="btn-danger" onClick={() => void handleLockAccount()}>
             Khóa tài khoản & Thu hồi phiên
           </button>
         </div>
