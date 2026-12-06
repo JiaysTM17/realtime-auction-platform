@@ -19,6 +19,12 @@ export function OperationsPage() {
   const [reason, setReason] = useState("");
   const [entityId, setEntityId] = useState("");
   const [audits, setAudits] = useState<AuditRow[]>([]);
+  const [inviteLoginId, setInviteLoginId] = useState("");
+  const [inviteDisplayName, setInviteDisplayName] = useState("");
+  const [inviteRole, setInviteRole] = useState<"member" | "moderator" | "operations" | "admin">("member");
+  const [issuedToken, setIssuedToken] = useState<string | null>(null);
+  const [lockAccountId, setLockAccountId] = useState("");
+  const [lockReason, setLockReason] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -58,6 +64,45 @@ export function OperationsPage() {
       setAudits(res.items);
     } catch (e) {
       setErr(e instanceof ApiClientError ? e.payload.message : "Không tra cứu được nhật ký Audit.");
+    }
+  };
+
+  const handleInviteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMsg(null);
+    setErr(null);
+    setIssuedToken(null);
+    try {
+      const res = await apiFetch<{ accountId: string; inviteToken: string }>("/v1/operations/accounts", {
+        method: "POST",
+        body: JSON.stringify({
+          loginId: inviteLoginId.trim(),
+          displayName: inviteDisplayName.trim(),
+          role: inviteRole,
+        }),
+      });
+      setIssuedToken(res.inviteToken);
+      setMsg(`Đã tạo lời mời cho ${inviteLoginId.trim()} (ID: ${res.accountId}).`);
+      setInviteLoginId("");
+      setInviteDisplayName("");
+    } catch (e) {
+      setErr(e instanceof ApiClientError ? e.payload.message : "Không tạo được lời mời tài khoản.");
+    }
+  };
+
+  const handleLockAccount = async () => {
+    setMsg(null);
+    setErr(null);
+    try {
+      await apiFetch(`/v1/operations/accounts/${lockAccountId.trim()}/lock`, {
+        method: "POST",
+        body: JSON.stringify({ reason: lockReason }),
+      });
+      setMsg(`Đã khóa tài khoản ${lockAccountId.trim()} và thu hồi toàn bộ phiên đăng nhập.`);
+      setLockAccountId("");
+      setLockReason("");
+    } catch (e) {
+      setErr(e instanceof ApiClientError ? e.payload.message : "Không khóa được tài khoản.");
     }
   };
 
@@ -131,6 +176,69 @@ export function OperationsPage() {
               Mở lại đặt giá
             </button>
           </div>
+        </div>
+      </div>
+
+      <div className="form-grid-2">
+        <form className="card" onSubmit={(e) => void handleInviteAccount(e)}>
+          <h3>Mời thành viên mới (Admin)</h3>
+          <label htmlFor="op-inv-login">Mã định danh (loginId)</label>
+          <input
+            id="op-inv-login"
+            value={inviteLoginId}
+            onChange={(e) => setInviteLoginId(e.target.value)}
+            placeholder="vd: collector@pilot.local"
+            required
+          />
+          <label htmlFor="op-inv-name">Tên hiển thị</label>
+          <input
+            id="op-inv-name"
+            value={inviteDisplayName}
+            onChange={(e) => setInviteDisplayName(e.target.value)}
+            placeholder="Nguyễn Văn A"
+            required
+          />
+          <label htmlFor="op-inv-role">Vai trò</label>
+          <select
+            id="op-inv-role"
+            value={inviteRole}
+            onChange={(e) => setInviteRole(e.target.value as "member" | "moderator" | "operations" | "admin")}
+          >
+            <option value="member">member</option>
+            <option value="moderator">moderator</option>
+            <option value="operations">operations</option>
+            <option value="admin">admin</option>
+          </select>
+          <button type="submit" className="btn-primary">
+            Tạo mã mời (72h)
+          </button>
+          {issuedToken && (
+            <div className="alert-box alert-success" style={{ marginTop: 12, wordBreak: "break-all" }}>
+              Mã kích hoạt: <code className="mono">{issuedToken}</code>
+            </div>
+          )}
+        </form>
+
+        <div className="card">
+          <h3>Khóa tài khoản khẩn cấp (Admin)</h3>
+          <label htmlFor="op-lock-id">Mã tài khoản (accountId UUID)</label>
+          <input
+            id="op-lock-id"
+            className="mono"
+            value={lockAccountId}
+            onChange={(e) => setLockAccountId(e.target.value)}
+            placeholder="10000000-0000-0000-0000-..."
+          />
+          <label htmlFor="op-lock-rsn">Lý do khóa (tối thiểu 5 ký tự)</label>
+          <input
+            id="op-lock-rsn"
+            value={lockReason}
+            onChange={(e) => setLockReason(e.target.value)}
+            placeholder="Vi phạm quy chế hoặc yêu cầu bảo mật..."
+          />
+          <button type="button" onClick={() => void handleLockAccount()}>
+            Khóa tài khoản & Thu hồi phiên
+          </button>
         </div>
       </div>
 

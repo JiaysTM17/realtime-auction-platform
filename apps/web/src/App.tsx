@@ -55,6 +55,9 @@ function AuctionApp() {
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [inviteMode, setInviteMode] = useState(false);
+  const [inviteToken, setInviteToken] = useState("");
+  const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
 
   const [tab, setTab] = useState<Tab>("catalog");
   const [searchQ, setSearchQ] = useState("");
@@ -121,39 +124,105 @@ function AuctionApp() {
     setSession(null);
   };
 
+  const handleAcceptInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+    setInviteSuccess(null);
+    try {
+      await apiFetch("/v1/invites/accept", {
+        method: "POST",
+        body: JSON.stringify({ token: inviteToken.trim(), password }),
+      });
+      setInviteSuccess("Kích hoạt tài khoản thành công! Vui lòng đăng nhập bằng mã định danh và mật khẩu vừa đặt.");
+      setInviteMode(false);
+      setInviteToken("");
+      setPassword("");
+    } catch {
+      setLoginError("Mã mời không hợp lệ, đã hết hạn hoặc mật khẩu dưới 10 ký tự.");
+    }
+  };
+
   if (!session) {
     return (
       <main className="auth-shell">
-        <form className="auth-card" onSubmit={(e) => void handleLogin(e)}>
+        <form
+          className="auth-card"
+          onSubmit={(e) => void (inviteMode ? handleAcceptInvite(e) : handleLogin(e))}
+        >
           <span className="brand-kicker">Aurelia Auction · Pilot</span>
-          <h1>Sàn Đấu giá Thời gian thực</h1>
+          <h1>{inviteMode ? "Kích hoạt Tài khoản" : "Sàn Đấu giá Thời gian thực"}</h1>
           <p className="muted" style={{ marginBottom: 20 }}>
-            Đăng nhập bằng tài khoản thành viên được mời để tham gia đặt giá trực tiếp và quản lý phiên.
+            {inviteMode
+              ? "Nhập mã mời từ quản trị viên và đặt mật khẩu tối thiểu 10 ký tự để kích hoạt."
+              : "Đăng nhập bằng tài khoản thành viên được mời để tham gia đặt giá trực tiếp và quản lý phiên."}
           </p>
-          <label htmlFor="login-id">Mã định danh</label>
-          <input
-            id="login-id"
-            value={loginId}
-            onChange={(e) => setLoginId(e.target.value)}
-            placeholder="vd: bidder1@pilot.local"
-            required
-          />
-          <label htmlFor="login-pw">Mật khẩu</label>
-          <input
-            id="login-pw"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••••••"
-            required
-          />
+
+          {inviteMode ? (
+            <>
+              <label htmlFor="inv-token">Mã mời kích hoạt</label>
+              <input
+                id="inv-token"
+                className="mono"
+                value={inviteToken}
+                onChange={(e) => setInviteToken(e.target.value)}
+                placeholder="Dán mã mời tại đây..."
+                required
+              />
+              <label htmlFor="inv-pw">Mật khẩu mới (tối thiểu 10 ký tự)</label>
+              <input
+                id="inv-pw"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••••••"
+                required
+              />
+            </>
+          ) : (
+            <>
+              <label htmlFor="login-id">Mã định danh</label>
+              <input
+                id="login-id"
+                value={loginId}
+                onChange={(e) => setLoginId(e.target.value)}
+                placeholder="vd: bidder1@pilot.local"
+                required
+              />
+              <label htmlFor="login-pw">Mật khẩu</label>
+              <input
+                id="login-pw"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••••••"
+                required
+              />
+            </>
+          )}
+
+          {inviteSuccess && (
+            <p role="status" className="alert-box alert-success">
+              {inviteSuccess}
+            </p>
+          )}
           {loginError && (
             <p role="alert" className="alert-error">
               {loginError}
             </p>
           )}
           <button type="submit" className="btn-primary" style={{ width: "100%", marginTop: 6 }}>
-            Đăng nhập vào Sàn
+            {inviteMode ? "Kích hoạt tài khoản" : "Đăng nhập vào Sàn"}
+          </button>
+          <button
+            type="button"
+            className="btn-ghost"
+            style={{ width: "100%", marginTop: 10 }}
+            onClick={() => {
+              setInviteMode((v) => !v);
+              setLoginError(null);
+            }}
+          >
+            {inviteMode ? "← Quay lại đăng nhập" : "Có mã mời? Kích hoạt tài khoản"}
           </button>
         </form>
       </main>
