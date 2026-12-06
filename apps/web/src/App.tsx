@@ -2,6 +2,7 @@ import { formatVnd } from "@auction/domain";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { apiFetch, setCsrfToken } from "./api/client";
+import { formatCountdown } from "./lib/format";
 import { AuctionDetailPage } from "./pages/AuctionDetailPage";
 import { ModerationPage } from "./pages/ModerationPage";
 import { OperationsPage } from "./pages/OperationsPage";
@@ -281,7 +282,21 @@ function AuctionApp() {
             </div>
           )}
           {!loadingCatalog && !catalogError && items.length === 0 && (
-            <div className="card muted">Không có phiên đấu giá nào phù hợp với bộ lọc hiện tại.</div>
+            <div className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <span className="muted">Không có phiên đấu giá nào phù hợp với bộ lọc hiện tại.</span>
+              {(searchQ || stateFilter) && (
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => {
+                    setSearchQ("");
+                    setStateFilter("");
+                  }}
+                >
+                  Đặt lại bộ lọc
+                </button>
+              )}
+            </div>
           )}
 
           <div className="grid">
@@ -300,8 +315,10 @@ function AuctionApp() {
                 <div className="auction-card-body">
                   <div className="auction-meta-row">
                     {stateBadge(item.displayState)}
-                    <span className="muted" style={{ fontSize: "0.78rem" }}>
-                      Đóng {new Date(item.endsAt).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
+                    <span className="muted mono" style={{ fontSize: "0.78rem" }}>
+                      {item.displayState === "live"
+                        ? formatCountdown(item.endsAt, Date.now())
+                        : new Date(item.endsAt).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
                     </span>
                   </div>
                   <h2>{item.title}</h2>

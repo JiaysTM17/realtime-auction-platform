@@ -27,12 +27,20 @@ function sellerStateBadge(state: string) {
   }
 }
 
+function toLocalInputValue(offsetMinutes: number): string {
+  const d = new Date(Date.now() + offsetMinutes * 60_000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function SellerAuctionsPage() {
   const [items, setItems] = useState<MyAuction[]>([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [startPrice, setStartPrice] = useState("100000");
   const [increment, setIncrement] = useState("10000");
+  const [startsAtLocal, setStartsAtLocal] = useState(() => toLocalInputValue(10));
+  const [endsAtLocal, setEndsAtLocal] = useState(() => toLocalInputValue(70));
   const [imageIds, setImageIds] = useState<string[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,8 +73,14 @@ export function SellerAuctionsPage() {
     e.preventDefault();
     setError(null);
     setMessage(null);
-    const startsAt = new Date(Date.now() + 10 * 60_000).toISOString();
-    const endsAt = new Date(Date.now() + 70 * 60_000).toISOString();
+    const startsAtDate = new Date(startsAtLocal);
+    const endsAtDate = new Date(endsAtLocal);
+    if (Number.isNaN(startsAtDate.getTime()) || Number.isNaN(endsAtDate.getTime())) {
+      setError("Vui lòng chọn thời gian mở và đóng phiên hợp lệ.");
+      return;
+    }
+    const startsAt = startsAtDate.toISOString();
+    const endsAt = endsAtDate.toISOString();
     try {
       const res = await apiFetch<{ id: string }>("/v1/auctions", {
         method: "POST",
@@ -150,6 +164,27 @@ export function SellerAuctionsPage() {
           </div>
         </div>
 
+        <div className="form-grid-2">
+          <div>
+            <label htmlFor="s-start">Thời điểm mở phiên</label>
+            <input
+              id="s-start"
+              type="datetime-local"
+              value={startsAtLocal}
+              onChange={(e) => setStartsAtLocal(e.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="s-end">Thời điểm đóng phiên</label>
+            <input
+              id="s-end"
+              type="datetime-local"
+              value={endsAtLocal}
+              onChange={(e) => setEndsAtLocal(e.target.value)}
+            />
+          </div>
+        </div>
+
         <label htmlFor="s-img">Ảnh sản phẩm (JPEG/PNG ≤ 5 MB, tự động xóa EXIF)</label>
         <input
           id="s-img"
@@ -160,9 +195,17 @@ export function SellerAuctionsPage() {
 
         {imageIds.length > 0 && (
           <div className="thumb-strip">
-            {imageIds.map((imgId) => (
+            {imageIds.map((imgId, idx) => (
               <div key={imgId} className="thumb-item">
-                <img src={`/v1/images/${imgId}`} alt="Ảnh nháp" />
+                <img src={`/v1/images/${imgId}`} alt={`Ảnh nháp ${idx + 1}`} />
+                <button
+                  type="button"
+                  className="thumb-remove"
+                  aria-label={`Xóa ảnh ${idx + 1}`}
+                  onClick={() => setImageIds((prev) => prev.filter((id) => id !== imgId))}
+                >
+                  ×
+                </button>
               </div>
             ))}
           </div>
