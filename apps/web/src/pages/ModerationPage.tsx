@@ -131,7 +131,7 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
                 </div>
                 <h3 style={{ marginBottom: 0 }}>{item.title}</h3>
                 <p className="muted" style={{ margin: 0 }}>
-                  Người bán: <strong>{item.sellerName}</strong>
+                  Người bán: <strong>{item.sellerName}</strong> · <code className="mono">{item.id.slice(0, 8)}</code>
                 </p>
                 <div className="price-block">
                   <span className="price-label">Giá mở · Bước giá</span>

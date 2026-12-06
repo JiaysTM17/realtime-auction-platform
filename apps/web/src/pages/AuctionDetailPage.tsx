@@ -267,6 +267,11 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
               <span className="muted">Còn lại</span>
               <strong className="mono">{formatCountdown(snapshot.endsAt, nowMs)}</strong>
             </div>
+            {snapshot.displayState === "scheduled" && (
+              <p className="muted" style={{ marginBottom: 6 }}>
+                Mở lúc: {formatVnDateTime(snapshot.startsAt)} (Giờ VN)
+              </p>
+            )}
             <p className="muted" style={{ marginBottom: 0 }}>
               Đóng lúc: {formatVnDateTime(snapshot.endsAt)} (Giờ VN)
             </p>
@@ -314,6 +319,17 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
           {/* Vùng 3: Thao tác Đặt giá */}
           <section className="card">
             <h2 style={{ fontSize: "1.15rem", marginBottom: 10 }}>Đặt giá trực tiếp</h2>
+            {snapshot.bidAvailability !== "OPEN" && (
+              <p className="muted" style={{ marginTop: 0 }}>
+                {snapshot.bidAvailability === "NOT_STARTED"
+                  ? "Phiên chưa đến giờ mở nhận giá."
+                  : snapshot.bidAvailability === "CANCELLED"
+                    ? "Phiên đã bị hủy."
+                    : snapshot.bidAvailability === "LIMIT_REACHED"
+                      ? "Giá đã đạt trần giới hạn Pilot."
+                      : "Phiên hiện không mở nhận giá."}
+              </p>
+            )}
             {quickIncrements.length > 0 && (
               <div className="quick-bids">
                 {quickIncrements.map((q) => (
