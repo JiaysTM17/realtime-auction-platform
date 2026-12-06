@@ -238,12 +238,18 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
 
           {/* Vùng 4: Phản hồi trạng thái (ARIA Live) */}
           {(streamStatus === "syncing" ||
+            streamStatus === "revoked" ||
             snapshot.displayState === "closing" ||
             (isLeading && snapshot.displayState === "live") ||
             wonOrder ||
             statusMessage ||
             errorMessage) && (
             <section aria-live="polite" role="status" className="card">
+              {streamStatus === "revoked" && (
+                <p role="alert" className="alert-error">
+                  Phiên kết nối đã bị thu hồi hoặc hết hạn. Vui lòng đăng nhập lại để tiếp tục.
+                </p>
+              )}
               {streamStatus === "syncing" && (
                 <p role="alert" className="alert-error">
                   Đang đồng bộ lại dữ liệu... Thao tác đặt giá tạm khóa.

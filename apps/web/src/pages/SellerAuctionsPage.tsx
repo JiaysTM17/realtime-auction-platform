@@ -42,6 +42,11 @@ export function SellerAuctionsPage() {
   const [startsAtLocal, setStartsAtLocal] = useState(() => toLocalInputValue(10));
   const [endsAtLocal, setEndsAtLocal] = useState(() => toLocalInputValue(70));
   const [imageIds, setImageIds] = useState<string[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editStartPrice, setEditStartPrice] = useState("");
+  const [editIncrement, setEditIncrement] = useState("");
+  const [editVersion, setEditVersion] = useState(1);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -108,6 +113,27 @@ export function SellerAuctionsPage() {
       load();
     } catch (err) {
       setError(err instanceof ApiClientError ? err.payload.message : "Thao tác thất bại.");
+    }
+  };
+
+  const handleSaveEdit = async (id: string) => {
+    setError(null);
+    setMessage(null);
+    try {
+      await apiFetch(`/v1/auctions/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          expectedVersion: editVersion,
+          title: editTitle,
+          startPrice: editStartPrice,
+          increment: editIncrement,
+        }),
+      });
+      setEditingId(null);
+      setMessage("Đã cập nhật bản nháp thành công.");
+      load();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.payload.message : "Không cập nhật được bản nháp.");
     }
   };
 
@@ -251,16 +277,73 @@ export function SellerAuctionsPage() {
                   Lý do bị trả về: {a.returnReason}
                 </p>
               )}
-              <div style={{ marginTop: "auto", paddingTop: 6 }}>
-                {a.state === "draft" && (
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    style={{ width: "100%" }}
-                    onClick={() => void handleAction(a.id, "submit", a.version)}
-                  >
-                    Gửi kiểm duyệt
-                  </button>
+              <div style={{ marginTop: "auto", paddingTop: 6, display: "flex", flexDirection: "column", gap: 8 }}>
+                {a.state === "draft" && editingId === a.id && (
+                  <div className="price-block" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <label htmlFor={`ed-title-${a.id}`} style={{ marginTop: 0 }}>
+                      Tiêu đề
+                    </label>
+                    <input
+                      id={`ed-title-${a.id}`}
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      style={{ marginBottom: 4 }}
+                    />
+                    <label htmlFor={`ed-price-${a.id}`} style={{ marginTop: 0 }}>
+                      Giá mở (VND)
+                    </label>
+                    <input
+                      id={`ed-price-${a.id}`}
+                      className="mono"
+                      value={editStartPrice}
+                      onChange={(e) => setEditStartPrice(e.target.value)}
+                      style={{ marginBottom: 4 }}
+                    />
+                    <label htmlFor={`ed-inc-${a.id}`} style={{ marginTop: 0 }}>
+                      Bước giá (VND)
+                    </label>
+                    <input
+                      id={`ed-inc-${a.id}`}
+                      className="mono"
+                      value={editIncrement}
+                      onChange={(e) => setEditIncrement(e.target.value)}
+                      style={{ marginBottom: 8 }}
+                    />
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button type="button" className="btn-primary" style={{ flex: 1 }} onClick={() => void handleSaveEdit(a.id)}>
+                        Lưu sửa
+                      </button>
+                      <button type="button" className="btn-ghost" onClick={() => setEditingId(null)}>
+                        Hủy
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {a.state === "draft" && editingId !== a.id && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      style={{ width: "100%" }}
+                      onClick={() => {
+                        setEditingId(a.id);
+                        setEditTitle(a.title ?? "");
+                        setEditStartPrice(a.startPrice ?? "100000");
+                        setEditIncrement(a.increment ?? "10000");
+                        setEditVersion(a.version);
+                      }}
+                    >
+                      Chỉnh sửa bản nháp
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      style={{ width: "100%" }}
+                      onClick={() => void handleAction(a.id, "submit", a.version)}
+                    >
+                      Gửi kiểm duyệt
+                    </button>
+                  </>
                 )}
                 {a.state === "review" && (
                   <button
