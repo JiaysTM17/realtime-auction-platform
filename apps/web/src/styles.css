@@ -316,19 +316,41 @@ h3,
   top: 20px;
 }
 
-.gallery-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 12px;
-  margin-top: 14px;
-}
-
-.gallery-img {
+.gallery-hero {
   width: 100%;
-  height: 150px;
+  max-height: 360px;
   object-fit: cover;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
+  margin-top: 14px;
+  background: var(--surface-subtle);
+}
+
+.gallery-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.gallery-thumb-btn {
+  padding: 0;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 2px solid var(--border);
+  background: transparent;
+}
+
+.gallery-thumb-btn.active {
+  border-color: var(--gold);
+}
+
+.gallery-thumb-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .quick-bids {

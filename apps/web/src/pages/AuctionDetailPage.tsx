@@ -3,21 +3,12 @@ import { formatVnd } from "@auction/domain";
 import { useEffect, useRef, useState } from "react";
 import { ApiClientError, apiFetch } from "../api/client";
 import { useAuctionStream } from "../hooks/useAuctionStream";
+import { formatCountdown, formatVnDateTime, formatVnTime } from "../lib/format";
 
 interface Props {
   auctionId: string;
   currentUserId: string;
   onBack: () => void;
-}
-
-function formatCountdown(endsAtIso: string, nowMs: number): string {
-  const diff = Math.max(0, Math.floor((Date.parse(endsAtIso) - nowMs) / 1000));
-  if (diff === 0) return "Đã đến giờ đóng";
-  const h = Math.floor(diff / 3600);
-  const m = Math.floor((diff % 3600) / 60);
-  const s = diff % 60;
-  if (h > 0) return `${h}g ${String(m).padStart(2, "0")}p ${String(s).padStart(2, "0")}s`;
-  return `${m}p ${String(s).padStart(2, "0")}s`;
 }
 
 export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
@@ -30,6 +21,7 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [wonOrder, setWonOrder] = useState<OrderRecord | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
 
   const pendingKeyRef = useRef<string | null>(null);
   const bidBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -158,15 +150,27 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
             )}
             <p style={{ lineHeight: 1.65 }}>{snapshot.description}</p>
             {snapshot.imageIds.length > 0 && (
-              <div className="gallery-grid">
-                {snapshot.imageIds.map((imgId) => (
-                  <img
-                    key={imgId}
-                    className="gallery-img"
-                    src={`/v1/images/${imgId}`}
-                    alt={snapshot.title}
-                  />
-                ))}
+              <div>
+                <img
+                  className="gallery-hero"
+                  src={`/v1/images/${snapshot.imageIds[activeImageIdx] ?? snapshot.imageIds[0]}`}
+                  alt={snapshot.title}
+                />
+                {snapshot.imageIds.length > 1 && (
+                  <div className="gallery-thumbs">
+                    {snapshot.imageIds.map((imgId, idx) => (
+                      <button
+                        key={imgId}
+                        type="button"
+                        aria-label={`Xem ảnh ${idx + 1}`}
+                        className={`gallery-thumb-btn ${idx === activeImageIdx ? "active" : ""}`}
+                        onClick={() => setActiveImageIdx(idx)}
+                      >
+                        <img src={`/v1/images/${imgId}`} alt={`${snapshot.title} (${idx + 1})`} />
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </header>
@@ -192,7 +196,7 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
                       {formatVnd(b.amount)}
                     </span>
                     <span className="muted" style={{ fontSize: "0.8rem" }}>
-                      {new Date(b.acceptedAt).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
+                      {formatVnTime(b.acceptedAt)}
                     </span>
                   </li>
                 ))}
@@ -228,7 +232,7 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
               <strong className="mono">{formatCountdown(snapshot.endsAt, nowMs)}</strong>
             </div>
             <p className="muted" style={{ marginBottom: 0 }}>
-              Đóng lúc: {new Date(snapshot.endsAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })} (Giờ VN)
+              Đóng lúc: {formatVnDateTime(snapshot.endsAt)} (Giờ VN)
             </p>
           </section>
 
