@@ -1,6 +1,7 @@
 import { formatVnd } from "@auction/domain";
 import { useEffect, useState } from "react";
 import { ApiClientError, apiFetch } from "../api/client";
+import { formatVnDateTime } from "../lib/format";
 
 interface QueueItem {
   id: string;
@@ -10,6 +11,8 @@ interface QueueItem {
   description: string;
   startPrice: string;
   increment: string;
+  startsAt?: string | null;
+  endsAt?: string | null;
   version: number;
 }
 
@@ -154,6 +157,12 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
                     {formatVnd(item.startPrice)} · +{formatVnd(item.increment)}
                   </span>
                 </div>
+                {item.startsAt && item.endsAt && (
+                  <div className="muted" style={{ fontSize: "0.78rem", lineHeight: 1.5 }}>
+                    <div>Mở: {formatVnDateTime(item.startsAt)}</div>
+                    <div>Đóng: {formatVnDateTime(item.endsAt)}</div>
+                  </div>
+                )}
                 <p style={{ lineHeight: 1.55, margin: 0 }}>{item.description}</p>
                 {isOwn ? (
                   <p role="alert" className="alert-error" style={{ marginTop: "auto" }}>
