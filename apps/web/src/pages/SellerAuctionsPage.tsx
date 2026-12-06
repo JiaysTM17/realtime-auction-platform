@@ -40,6 +40,7 @@ export function SellerAuctionsPage() {
   const [editVersion, setEditVersion] = useState(1);
   const [stateFilter, setStateFilter] = useState("");
   const [loading, setLoading] = useState(true);
+  const [submittingDraft, setSubmittingDraft] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -86,6 +87,14 @@ export function SellerAuctionsPage() {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    if (title.trim().length < 5) {
+      setError("Tiêu đề phải có ít nhất 5 ký tự.");
+      return;
+    }
+    if (description.trim().length < 20) {
+      setError("Mô tả chi tiết phải có ít nhất 20 ký tự.");
+      return;
+    }
     const startsAtDate = new Date(startsAtLocal);
     const endsAtDate = new Date(endsAtLocal);
     if (Number.isNaN(startsAtDate.getTime()) || Number.isNaN(endsAtDate.getTime())) {
@@ -98,6 +107,7 @@ export function SellerAuctionsPage() {
     }
     const startsAt = startsAtDate.toISOString();
     const endsAt = endsAtDate.toISOString();
+    setSubmittingDraft(true);
     try {
       const res = await apiFetch<{ id: string }>("/v1/auctions", {
         method: "POST",
@@ -110,6 +120,8 @@ export function SellerAuctionsPage() {
       load();
     } catch (err) {
       setError(err instanceof ApiClientError ? err.payload.message : "Không tạo được bản nháp.");
+    } finally {
+      setSubmittingDraft(false);
     }
   };
 
@@ -280,8 +292,8 @@ export function SellerAuctionsPage() {
             {error}
           </p>
         )}
-        <button type="submit" className="btn-primary">
-          Lưu bản nháp
+        <button type="submit" className="btn-primary" disabled={submittingDraft}>
+          {submittingDraft ? "Đang lưu..." : "Lưu bản nháp"}
         </button>
       </form>
 
@@ -293,29 +305,24 @@ export function SellerAuctionsPage() {
         <div className="card muted">Bạn chưa tạo phiên đấu giá nào.</div>
       ) : (
         <>
-          <div className="section-header" style={{ marginBottom: 14 }}>
-            <div className="nav-pills" style={{ marginBottom: 0 }}>
-              {[
-                { value: "", label: "Tất cả" },
-                { value: "draft", label: "Bản nháp" },
-                { value: "review", label: "Chờ kiểm duyệt" },
-                { value: "scheduled", label: "Sắp mở" },
-                { value: "live", label: "Đang diễn ra" },
-              ].map((chip) => (
-                <button
-                  key={chip.value || "all"}
-                  type="button"
-                  className={stateFilter === chip.value ? "btn-active" : "btn-ghost"}
-                  style={{ padding: "6px 12px", fontSize: "0.82rem" }}
-                  onClick={() => setStateFilter(chip.value)}
-                >
-                  {chip.label}
-                </button>
-              ))}
-            </div>
-            <button type="button" className="btn-ghost" onClick={load} style={{ padding: "6px 12px", fontSize: "0.82rem" }}>
-              Làm mới
-            </button>
+          <div className="nav-pills" style={{ marginBottom: 16 }}>
+            {[
+              { value: "", label: "Tất cả" },
+              { value: "draft", label: "Bản nháp" },
+              { value: "review", label: "Chờ kiểm duyệt" },
+              { value: "scheduled", label: "Sắp mở" },
+              { value: "live", label: "Đang diễn ra" },
+            ].map((chip) => (
+              <button
+                key={chip.value || "all"}
+                type="button"
+                className={stateFilter === chip.value ? "btn-active" : "btn-ghost"}
+                style={{ padding: "6px 12px", fontSize: "0.82rem" }}
+                onClick={() => setStateFilter(chip.value)}
+              >
+                {chip.label}
+              </button>
+            ))}
           </div>
           {(() => {
             const visibleItems = items.filter((a) => !stateFilter || a.state === stateFilter);
