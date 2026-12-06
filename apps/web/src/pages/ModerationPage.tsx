@@ -16,6 +16,10 @@ interface QueueItem {
 export function ModerationPage({ currentUserId }: { currentUserId: string }) {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [reason, setReason] = useState("");
+  const [cancelId, setCancelId] = useState("");
+  const [cancelVersion, setCancelVersion] = useState("1");
+  const [cancelInternalReason, setCancelInternalReason] = useState("");
+  const [cancelPublicReason, setCancelPublicReason] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -46,6 +50,29 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
       load();
     } catch (e) {
       setErr(e instanceof ApiClientError ? e.payload.message : "Lỗi kiểm duyệt.");
+    }
+  };
+
+  const handleCancelApproved = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMsg(null);
+    setErr(null);
+    try {
+      await apiFetch(`/v1/auctions/${cancelId.trim()}/moderation`, {
+        method: "POST",
+        body: JSON.stringify({
+          action: "cancel",
+          expectedVersion: Number(cancelVersion),
+          reason: cancelInternalReason,
+          publicReason: cancelPublicReason,
+        }),
+      });
+      setMsg(`Đã hủy phiên ${cancelId.trim()} và phát sự kiện CANCELLED tới phòng đấu giá.`);
+      setCancelId("");
+      setCancelInternalReason("");
+      setCancelPublicReason("");
+    } catch (e) {
+      setErr(e instanceof ApiClientError ? e.payload.message : "Không hủy được phiên.");
     }
   };
 
@@ -135,6 +162,56 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
           })}
         </div>
       )}
+
+      <form className="card" style={{ marginTop: 20 }} onSubmit={(e) => void handleCancelApproved(e)}>
+        <h3>Hủy phiên đã duyệt khẩn cấp</h3>
+        <div className="form-grid-2">
+          <div>
+            <label htmlFor="mod-cid">Mã phiên (auctionId UUID)</label>
+            <input
+              id="mod-cid"
+              className="mono"
+              value={cancelId}
+              onChange={(e) => setCancelId(e.target.value)}
+              placeholder="20000000-0000-0000-0000-..."
+              required
+            />
+          </div>
+          <div>
+            <label htmlFor="mod-cver">Phiên bản hiện tại (expectedVersion)</label>
+            <input
+              id="mod-cver"
+              className="mono"
+              value={cancelVersion}
+              onChange={(e) => setCancelVersion(e.target.value)}
+              required
+            />
+          </div>
+        </div>
+        <div className="form-grid-2">
+          <div>
+            <label htmlFor="mod-cir">Lý do nội bộ (lưu Audit)</label>
+            <input
+              id="mod-cir"
+              value={cancelInternalReason}
+              onChange={(e) => setCancelInternalReason(e.target.value)}
+              placeholder="Ghi nhận vi phạm hoặc yêu cầu thu hồi..."
+              required
+            />
+          </div>
+          <div>
+            <label htmlFor="mod-cpr">Lý do công khai (hiển thị tới người đấu)</label>
+            <input
+              id="mod-cpr"
+              value={cancelPublicReason}
+              onChange={(e) => setCancelPublicReason(e.target.value)}
+              placeholder="Thông báo công khai trên phòng đấu giá..."
+              required
+            />
+          </div>
+        </div>
+        <button type="submit">Hủy phiên ngay</button>
+      </form>
     </section>
   );
 }

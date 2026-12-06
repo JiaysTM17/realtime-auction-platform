@@ -66,7 +66,25 @@ function AuctionApp() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(() => {
+    const m = window.location.hash.match(/^#auction=([0-9a-f-]+)$/i);
+    return m?.[1] ?? null;
+  });
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (selectedId) {
+      window.location.hash = `auction=${selectedId}`;
+    } else if (window.location.hash.startsWith("#auction=")) {
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+  }, [selectedId]);
+
+  useEffect(() => {
+    if (tab !== "catalog" || selectedId) return;
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [tab, selectedId]);
 
   useEffect(() => {
     void apiFetch<SessionInfo>("/v1/sessions/current")
@@ -386,7 +404,7 @@ function AuctionApp() {
                     {stateBadge(item.displayState)}
                     <span className="muted mono" style={{ fontSize: "0.78rem" }}>
                       {item.displayState === "live"
-                        ? formatCountdown(item.endsAt, Date.now())
+                        ? formatCountdown(item.endsAt, nowMs)
                         : new Date(item.endsAt).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
                     </span>
                   </div>
