@@ -25,6 +25,7 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
   const [cancelPublicReason, setCancelPublicReason] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [actingId, setActingId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -47,6 +48,7 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
       setErr("Vui lòng nhập lý do trả về tối thiểu 5 ký tự.");
       return;
     }
+    setActingId(id);
     try {
       await apiFetch(`/v1/auctions/${id}/moderation`, {
         method: "POST",
@@ -61,6 +63,8 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
       load();
     } catch (e) {
       setErr(e instanceof ApiClientError ? e.payload.message : "Lỗi kiểm duyệt.");
+    } finally {
+      setActingId(null);
     }
   };
 
@@ -68,6 +72,10 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
     e.preventDefault();
     setMsg(null);
     setErr(null);
+    if (cancelInternalReason.trim().length < 5 || cancelPublicReason.trim().length < 5) {
+      setErr("Lý do nội bộ và lý do công khai phải có tối thiểu 5 ký tự.");
+      return;
+    }
     try {
       await apiFetch(`/v1/auctions/${cancelId.trim()}/moderation`, {
         method: "POST",
@@ -189,6 +197,7 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
                     <button
                       type="button"
                       className="btn-ghost"
+                      disabled={actingId === item.id}
                       onClick={() => void act(item.id, "return", item.version)}
                     >
                       Trả về
@@ -196,9 +205,10 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
                     <button
                       type="button"
                       className="btn-primary"
+                      disabled={actingId === item.id}
                       onClick={() => void act(item.id, "approve", item.version)}
                     >
-                      Duyệt công bố
+                      {actingId === item.id ? "Đang xử lý..." : "Duyệt công bố"}
                     </button>
                   </div>
                 )}
