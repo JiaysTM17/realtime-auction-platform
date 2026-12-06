@@ -38,13 +38,17 @@ export function SellerAuctionsPage() {
   const [editStartPrice, setEditStartPrice] = useState("");
   const [editIncrement, setEditIncrement] = useState("");
   const [editVersion, setEditVersion] = useState(1);
+  const [stateFilter, setStateFilter] = useState("");
+  const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = () => {
+    setLoading(true);
     void apiFetch<{ items: MyAuction[] }>("/v1/me/auctions")
       .then((r) => setItems(r.items))
-      .catch(() => setItems([]));
+      .catch(() => setItems([]))
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => {
@@ -86,6 +90,10 @@ export function SellerAuctionsPage() {
     const endsAtDate = new Date(endsAtLocal);
     if (Number.isNaN(startsAtDate.getTime()) || Number.isNaN(endsAtDate.getTime())) {
       setError("Vui lòng chọn thời gian mở và đóng phiên hợp lệ.");
+      return;
+    }
+    if (endsAtDate.getTime() <= startsAtDate.getTime()) {
+      setError("Thời gian đóng phiên phải sau thời gian mở phiên.");
       return;
     }
     const startsAt = startsAtDate.toISOString();
@@ -277,11 +285,42 @@ export function SellerAuctionsPage() {
         </button>
       </form>
 
-      {items.length === 0 ? (
+      {loading ? (
+        <div className="card muted" role="status">
+          Đang tải danh sách tin đấu giá...
+        </div>
+      ) : items.length === 0 ? (
         <div className="card muted">Bạn chưa tạo phiên đấu giá nào.</div>
       ) : (
-        <div className="grid">
-          {items.map((a) => (
+        <>
+          <div className="section-header" style={{ marginBottom: 14 }}>
+            <div className="nav-pills" style={{ marginBottom: 0 }}>
+              {[
+                { value: "", label: "Tất cả" },
+                { value: "draft", label: "Bản nháp" },
+                { value: "pending_review", label: "Chờ duyệt" },
+                { value: "scheduled", label: "Sắp mở" },
+                { value: "live", label: "Đang diễn ra" },
+              ].map((chip) => (
+                <button
+                  key={chip.value || "all"}
+                  type="button"
+                  className={stateFilter === chip.value ? "btn-active" : "btn-ghost"}
+                  style={{ padding: "6px 12px", fontSize: "0.82rem" }}
+                  onClick={() => setStateFilter(chip.value)}
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="btn-ghost" onClick={load} style={{ padding: "6px 12px", fontSize: "0.82rem" }}>
+              Làm mới
+            </button>
+          </div>
+          <div className="grid">
+            {items
+              .filter((a) => !stateFilter || a.state === stateFilter)
+              .map((a) => (
             <article key={a.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div className="auction-meta-row">
                 <StatusBadge meta={getAuctionBadgeMeta(a.state)} />
@@ -399,7 +438,8 @@ export function SellerAuctionsPage() {
               </div>
             </article>
           ))}
-        </div>
+          </div>
+        </>
       )}
     </section>
   );

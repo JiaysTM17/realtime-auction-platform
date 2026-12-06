@@ -3,10 +3,12 @@ import { formatVnd } from "@auction/domain";
 import { useEffect, useState } from "react";
 import { apiFetch } from "../api/client";
 import { getOrderBadgeMeta, StatusBadge } from "../components/StatusBadge";
+import { formatVnDateTime } from "../lib/format";
 
 export function OrdersPage() {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<string>("");
   const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
 
   const load = () => {
@@ -45,51 +47,71 @@ export function OrdersPage() {
       ) : orders.length === 0 ? (
         <div className="card muted">Bạn chưa có đơn hàng nào từ các phiên đấu giá đã chốt.</div>
       ) : (
-        <div className="grid">
-          {orders.map((o) => (
-            <article key={o.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              <div className="auction-meta-row">
-                <StatusBadge meta={getOrderBadgeMeta(o.status)} />
-                <span className="muted mono" style={{ fontSize: "0.78rem" }}>
-                  v{o.version}
-                </span>
-              </div>
-              <h3 style={{ marginBottom: 0 }}>Đơn #{o.id.slice(0, 8)}</h3>
-              <div className="price-block">
-                <span className="price-label">Giá chốt giao dịch</span>
-                <span className="price-value">{formatVnd(o.finalAmount)}</span>
-              </div>
-              <div className="muted" style={{ fontSize: "0.82rem", lineHeight: 1.6 }}>
-                <div>
-                  Mã hỗ trợ: <code className="mono">{o.id}</code>
-                </div>
-                <div>
-                  Mã phiên: <code className="mono">{o.auctionId}</code>
-                </div>
-                <div>
-                  Tạo lúc: {new Date(o.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
-                </div>
-              </div>
-              {o.resolveReason && (
-                <p className="alert-box alert-success" style={{ margin: 0 }}>
-                  Ghi chú xử lý: {o.resolveReason}
-                </p>
-              )}
+        <>
+          <div className="nav-pills" style={{ marginBottom: 16 }}>
+            {[
+              { value: "", label: "Tất cả" },
+              { value: "pending", label: "Chờ xác nhận" },
+              { value: "completed", label: "Đã hoàn tất" },
+              { value: "cancelled", label: "Đã hủy" },
+            ].map((chip) => (
               <button
+                key={chip.value || "all"}
                 type="button"
-                className="btn-ghost"
-                style={{ marginTop: "auto", width: "100%" }}
-                onClick={() => {
-                  void navigator.clipboard?.writeText(o.id);
-                  setCopiedOrderId(o.id);
-                  setTimeout(() => setCopiedOrderId(null), 1800);
-                }}
+                className={statusFilter === chip.value ? "btn-active" : "btn-ghost"}
+                style={{ padding: "6px 12px", fontSize: "0.82rem" }}
+                onClick={() => setStatusFilter(chip.value)}
               >
-                {copiedOrderId === o.id ? "Đã sao chép mã đơn" : "Sao chép mã đơn"}
+                {chip.label}
               </button>
-            </article>
-          ))}
-        </div>
+            ))}
+          </div>
+          <div className="grid">
+            {orders
+              .filter((o) => !statusFilter || o.status === statusFilter)
+              .map((o) => (
+                <article key={o.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                  <div className="auction-meta-row">
+                    <StatusBadge meta={getOrderBadgeMeta(o.status)} />
+                    <span className="muted mono" style={{ fontSize: "0.78rem" }}>
+                      v{o.version}
+                    </span>
+                  </div>
+                  <h3 style={{ marginBottom: 0 }}>Đơn #{o.id.slice(0, 8)}</h3>
+                  <div className="price-block">
+                    <span className="price-label">Giá chốt giao dịch</span>
+                    <span className="price-value">{formatVnd(o.finalAmount)}</span>
+                  </div>
+                  <div className="muted" style={{ fontSize: "0.82rem", lineHeight: 1.6 }}>
+                    <div>
+                      Mã hỗ trợ: <code className="mono">{o.id}</code>
+                    </div>
+                    <div>
+                      Mã phiên: <code className="mono">{o.auctionId}</code>
+                    </div>
+                    <div>Tạo lúc: {formatVnDateTime(o.createdAt)}</div>
+                  </div>
+                  {o.resolveReason && (
+                    <p className="alert-box alert-success" style={{ margin: 0 }}>
+                      Ghi chú xử lý: {o.resolveReason}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    style={{ marginTop: "auto", width: "100%" }}
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(o.id);
+                      setCopiedOrderId(o.id);
+                      setTimeout(() => setCopiedOrderId(null), 1800);
+                    }}
+                  >
+                    {copiedOrderId === o.id ? "Đã sao chép mã đơn" : "Sao chép mã đơn"}
+                  </button>
+                </article>
+              ))}
+          </div>
+        </>
       )}
     </section>
   );
