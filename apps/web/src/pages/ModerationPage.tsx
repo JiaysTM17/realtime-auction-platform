@@ -85,7 +85,12 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
           </span>
           <h2 style={{ marginBottom: 0 }}>Hàng chờ kiểm duyệt</h2>
         </div>
-        <span className="badge badge-scheduled">{items.length} phiên chờ duyệt</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <span className="badge badge-scheduled">{items.length} phiên chờ duyệt</span>
+          <button type="button" className="btn-ghost" onClick={load} style={{ padding: "6px 12px", fontSize: "0.82rem" }}>
+            Làm mới
+          </button>
+        </div>
       </div>
 
       {msg && (

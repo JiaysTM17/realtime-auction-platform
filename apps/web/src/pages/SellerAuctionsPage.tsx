@@ -132,7 +132,12 @@ export function SellerAuctionsPage() {
           </span>
           <h2 style={{ marginBottom: 0 }}>Quản lý tin của tôi</h2>
         </div>
-        <span className="muted">{items.length} phiên đã tạo</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <span className="muted">{items.length} phiên đã tạo</span>
+          <button type="button" className="btn-ghost" onClick={load} style={{ padding: "6px 12px", fontSize: "0.82rem" }}>
+            Làm mới
+          </button>
+        </div>
       </div>
 
       <form className="card" onSubmit={(e) => void handleCreateDraft(e)}>
