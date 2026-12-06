@@ -20,6 +20,7 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
   const [cancelVersion, setCancelVersion] = useState("1");
   const [cancelInternalReason, setCancelInternalReason] = useState("");
   const [cancelPublicReason, setCancelPublicReason] = useState("");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -130,9 +131,23 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
                   </span>
                 </div>
                 <h3 style={{ marginBottom: 0 }}>{item.title}</h3>
-                <p className="muted" style={{ margin: 0 }}>
-                  Người bán: <strong>{item.sellerName}</strong> · <code className="mono">{item.id.slice(0, 8)}</code>
-                </p>
+                <div className="auction-meta-row">
+                  <p className="muted" style={{ margin: 0 }}>
+                    Người bán: <strong>{item.sellerName}</strong> · <code className="mono">{item.id.slice(0, 8)}</code>
+                  </p>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    style={{ padding: "4px 8px", fontSize: "0.75rem" }}
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(item.id);
+                      setCopiedId(item.id);
+                      setTimeout(() => setCopiedId(null), 1800);
+                    }}
+                  >
+                    {copiedId === item.id ? "Đã chép" : "Chép mã"}
+                  </button>
+                </div>
                 <div className="price-block">
                   <span className="price-label">Giá mở · Bước giá</span>
                   <span className="price-value" style={{ fontSize: "1.05rem" }}>

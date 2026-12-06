@@ -118,6 +118,10 @@ export function SellerAuctionsPage() {
   const handleSaveEdit = async (id: string) => {
     setError(null);
     setMessage(null);
+    if (editTitle.trim().length < 5) {
+      setError("Tiêu đề phải có ít nhất 5 ký tự.");
+      return;
+    }
     try {
       await apiFetch(`/v1/auctions/${id}`, {
         method: "PATCH",
