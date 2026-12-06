@@ -613,3 +613,16 @@ select:focus-visible {
   font-size: 0.82rem;
   color: var(--ink-muted);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
+  .auction-card,
+  button {
+    transition: none;
+  }
+  .auction-card:hover {
+    transform: none;
+  }
+}

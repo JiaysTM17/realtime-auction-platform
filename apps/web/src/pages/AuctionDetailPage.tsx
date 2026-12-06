@@ -336,7 +336,7 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
                   <button
                     key={q.label}
                     type="button"
-                    className="btn-ghost"
+                    className={amountInput.replace(/\D/g, "") === q.val.toString() ? "btn-active" : "btn-ghost"}
                     disabled={!canBid}
                     onClick={() => setAmountInput(q.val.toString())}
                   >
