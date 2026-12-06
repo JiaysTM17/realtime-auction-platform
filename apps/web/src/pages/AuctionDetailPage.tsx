@@ -384,32 +384,54 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
               </div>
             )}
             <label htmlFor="bid-amount">Số tiền đặt (VND)</label>
-            <input
-              id="bid-amount"
-              type="text"
-              inputMode="numeric"
-              className="mono"
-              value={amountInput}
-              onChange={(e) => setAmountInput(e.target.value)}
-              placeholder={snapshot.minimum ?? "Nhập số tiền"}
-              disabled={!canBid}
-              style={{ marginBottom: 6 }}
-            />
-            {amountInput.replace(/\D/g, "") && (
-              <p className="muted mono" style={{ marginTop: 0, marginBottom: 12, fontSize: "0.82rem" }}>
-                Giá trị đọc: <strong>{formatVnd(amountInput.replace(/\D/g, ""))}</strong>
-              </p>
-            )}
-            <button
-              ref={bidBtnRef}
-              type="button"
-              className="btn-primary"
-              style={{ width: "100%" }}
-              disabled={!canBid || !amountInput.trim()}
-              onClick={() => setModalOpen(true)}
-            >
-              Đặt giá ngay
-            </button>
+            {(() => {
+              const cleanDigits = amountInput.replace(/\D/g, "");
+              const isBelowMinimum = Boolean(
+                cleanDigits && snapshot.minimum && BigInt(cleanDigits) < BigInt(snapshot.minimum),
+              );
+              const canOpenConfirm = canBid && Boolean(cleanDigits) && !isBelowMinimum;
+              return (
+                <>
+                  <input
+                    id="bid-amount"
+                    type="text"
+                    inputMode="numeric"
+                    className="mono"
+                    value={amountInput}
+                    onChange={(e) => setAmountInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && canOpenConfirm) {
+                        e.preventDefault();
+                        setModalOpen(true);
+                      }
+                    }}
+                    placeholder={snapshot.minimum ?? "Nhập số tiền"}
+                    disabled={!canBid}
+                    style={{ marginBottom: 6 }}
+                  />
+                  {cleanDigits && (
+                    <p className="muted mono" style={{ marginTop: 0, marginBottom: isBelowMinimum ? 6 : 12, fontSize: "0.82rem" }}>
+                      Giá trị đọc: <strong>{formatVnd(cleanDigits)}</strong>
+                    </p>
+                  )}
+                  {isBelowMinimum && snapshot.minimum && (
+                    <p role="alert" style={{ color: "var(--danger)", fontSize: "0.82rem", fontWeight: 600, marginTop: 0, marginBottom: 12 }}>
+                      Số tiền thấp hơn mức tối thiểu ({formatVnd(snapshot.minimum)}).
+                    </p>
+                  )}
+                  <button
+                    ref={bidBtnRef}
+                    type="button"
+                    className="btn-primary"
+                    style={{ width: "100%" }}
+                    disabled={!canOpenConfirm}
+                    onClick={() => setModalOpen(true)}
+                  >
+                    Đặt giá ngay
+                  </button>
+                </>
+              );
+            })()}
           </section>
         </div>
       </div>
