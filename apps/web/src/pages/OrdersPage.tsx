@@ -66,51 +66,64 @@ export function OrdersPage() {
               </button>
             ))}
           </div>
-          <div className="grid">
-            {orders
-              .filter((o) => !statusFilter || o.status === statusFilter)
-              .map((o) => (
-                <article key={o.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div className="auction-meta-row">
-                    <StatusBadge meta={getOrderBadgeMeta(o.status)} />
-                    <span className="muted mono" style={{ fontSize: "0.78rem" }}>
-                      v{o.version}
-                    </span>
-                  </div>
-                  <h3 style={{ marginBottom: 0 }}>Đơn #{o.id.slice(0, 8)}</h3>
-                  <div className="price-block">
-                    <span className="price-label">Giá chốt giao dịch</span>
-                    <span className="price-value">{formatVnd(o.finalAmount)}</span>
-                  </div>
-                  <div className="muted" style={{ fontSize: "0.82rem", lineHeight: 1.6 }}>
-                    <div>
-                      Mã hỗ trợ: <code className="mono">{o.id}</code>
-                    </div>
-                    <div>
-                      Mã phiên: <code className="mono">{o.auctionId}</code>
-                    </div>
-                    <div>Tạo lúc: {formatVnDateTime(o.createdAt)}</div>
-                  </div>
-                  {o.resolveReason && (
-                    <p className="alert-box alert-success" style={{ margin: 0 }}>
-                      Ghi chú xử lý: {o.resolveReason}
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    className="btn-ghost"
-                    style={{ marginTop: "auto", width: "100%" }}
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(o.id);
-                      setCopiedOrderId(o.id);
-                      setTimeout(() => setCopiedOrderId(null), 1800);
-                    }}
-                  >
-                    {copiedOrderId === o.id ? "Đã sao chép mã đơn" : "Sao chép mã đơn"}
+          {(() => {
+            const visibleOrders = orders.filter((o) => !statusFilter || o.status === statusFilter);
+            if (visibleOrders.length === 0) {
+              return (
+                <div className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                  <span className="muted">Không có đơn hàng nào khớp bộ lọc trạng thái.</span>
+                  <button type="button" className="btn-ghost" onClick={() => setStatusFilter("")}>
+                    Xem tất cả
                   </button>
-                </article>
-              ))}
-          </div>
+                </div>
+              );
+            }
+            return (
+              <div className="grid">
+                {visibleOrders.map((o) => (
+                  <article key={o.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    <div className="auction-meta-row">
+                      <StatusBadge meta={getOrderBadgeMeta(o.status)} />
+                      <span className="muted mono" style={{ fontSize: "0.78rem" }}>
+                        v{o.version}
+                      </span>
+                    </div>
+                    <h3 style={{ marginBottom: 0 }}>Đơn #{o.id.slice(0, 8)}</h3>
+                    <div className="price-block">
+                      <span className="price-label">Giá chốt giao dịch</span>
+                      <span className="price-value">{formatVnd(o.finalAmount)}</span>
+                    </div>
+                    <div className="muted" style={{ fontSize: "0.82rem", lineHeight: 1.6 }}>
+                      <div>
+                        Mã hỗ trợ: <code className="mono">{o.id}</code>
+                      </div>
+                      <div>
+                        Mã phiên: <code className="mono">{o.auctionId}</code>
+                      </div>
+                      <div>Tạo lúc: {formatVnDateTime(o.createdAt)}</div>
+                    </div>
+                    {o.resolveReason && (
+                      <p className="alert-box alert-success" style={{ margin: 0 }}>
+                        Ghi chú xử lý: {o.resolveReason}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      style={{ marginTop: "auto", width: "100%" }}
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(o.id);
+                        setCopiedOrderId(o.id);
+                        setTimeout(() => setCopiedOrderId(null), 1800);
+                      }}
+                    >
+                      {copiedOrderId === o.id ? "Đã sao chép mã đơn" : "Sao chép mã đơn"}
+                    </button>
+                  </article>
+                ))}
+              </div>
+            );
+          })()}
         </>
       )}
     </section>

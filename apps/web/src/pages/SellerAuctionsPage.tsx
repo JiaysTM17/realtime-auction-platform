@@ -317,10 +317,21 @@ export function SellerAuctionsPage() {
               Làm mới
             </button>
           </div>
-          <div className="grid">
-            {items
-              .filter((a) => !stateFilter || a.state === stateFilter)
-              .map((a) => (
+          {(() => {
+            const visibleItems = items.filter((a) => !stateFilter || a.state === stateFilter);
+            if (visibleItems.length === 0) {
+              return (
+                <div className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                  <span className="muted">Không có phiên đấu giá nào khớp bộ lọc trạng thái.</span>
+                  <button type="button" className="btn-ghost" onClick={() => setStateFilter("")}>
+                    Xem tất cả
+                  </button>
+                </div>
+              );
+            }
+            return (
+              <div className="grid">
+                {visibleItems.map((a) => (
             <article key={a.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div className="auction-meta-row">
                 <StatusBadge meta={getAuctionBadgeMeta(a.state)} />
@@ -438,7 +449,9 @@ export function SellerAuctionsPage() {
               </div>
             </article>
           ))}
-          </div>
+              </div>
+            );
+          })()}
         </>
       )}
     </section>
