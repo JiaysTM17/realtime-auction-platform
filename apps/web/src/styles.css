@@ -379,6 +379,28 @@ h3,
   border-bottom: none;
 }
 
+.bid-feed li.bid-leading {
+  background: var(--gold-soft);
+  border-radius: var(--radius-sm);
+}
+
+.skeleton-line {
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #ede9df 25%, #f6f4ef 50%, #ede9df 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
 label {
   display: block;
   font-size: 0.85rem;
@@ -615,7 +637,8 @@ select:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .live-dot {
+  .live-dot,
+  .skeleton-line {
     animation: none;
   }
   .auction-card,

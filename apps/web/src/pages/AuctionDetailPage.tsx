@@ -207,7 +207,7 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
             ) : (
               <ul className="bid-feed">
                 {bids.map((b, idx) => (
-                  <li key={b.bidId}>
+                  <li key={b.bidId} className={idx === 0 ? "bid-leading" : undefined}>
                     <span>
                       <strong>{b.bidderAlias}</strong>
                       {idx === 0 && (

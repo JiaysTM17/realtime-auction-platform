@@ -359,7 +359,18 @@ function AuctionApp() {
             ))}
           </div>
 
-          {loadingCatalog && <p role="status" className="muted">Đang tải danh mục phiên...</p>}
+          {loadingCatalog && items.length === 0 && (
+            <div className="grid" role="status" aria-label="Đang tải danh mục phiên">
+              {[1, 2, 3].map((n) => (
+                <div key={n} className="auction-card" style={{ padding: 20, gap: 12 }}>
+                  <div className="skeleton-line" style={{ height: 150, borderRadius: 10 }} />
+                  <div className="skeleton-line" style={{ width: "40%" }} />
+                  <div className="skeleton-line" style={{ width: "85%", height: 20 }} />
+                  <div className="skeleton-line" style={{ width: "60%", height: 36 }} />
+                </div>
+              ))}
+            </div>
+          )}
           {catalogError && (
             <div role="alert" className="card alert-error">
               <p style={{ marginTop: 0 }}>{catalogError}</p>
