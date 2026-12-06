@@ -12,7 +12,7 @@ interface Props {
 }
 
 export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
-  const { snapshot, bids, streamStatus } = useAuctionStream(auctionId);
+  const { snapshot, bids, hasMoreBids, loadingMoreBids, loadMoreBids, streamStatus } = useAuctionStream(auctionId);
   const [amountInput, setAmountInput] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -22,6 +22,7 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
   const [wonOrder, setWonOrder] = useState<OrderRecord | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const [copiedId, setCopiedId] = useState(false);
 
   const pendingKeyRef = useRef<string | null>(null);
   const bidBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -138,7 +139,23 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
         <div>
           {/* Vùng 1: Đầu trang & Ảnh */}
           <header className="card">
-            <span className="brand-kicker">Phiên #{snapshot.id.slice(0, 8)}</span>
+            <div className="auction-meta-row" style={{ marginBottom: 8 }}>
+              <span className="brand-kicker" style={{ marginBottom: 0 }}>
+                Phiên #{snapshot.id.slice(0, 8)}
+              </span>
+              <button
+                type="button"
+                className="btn-ghost"
+                style={{ padding: "4px 10px", fontSize: "0.78rem" }}
+                onClick={() => {
+                  void navigator.clipboard?.writeText(snapshot.id);
+                  setCopiedId(true);
+                  setTimeout(() => setCopiedId(false), 1800);
+                }}
+              >
+                {copiedId ? "Đã sao chép mã" : "Sao chép mã phiên"}
+              </button>
+            </div>
             <h1>{snapshot.title}</h1>
             <p className="muted">
               Người bán: <strong>{snapshot.sellerAlias}</strong> · Phiên bản dữ liệu v{snapshot.version}
@@ -201,6 +218,18 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
                   </li>
                 ))}
               </ul>
+            )}
+            {hasMoreBids && (
+              <div style={{ textAlign: "center", marginTop: 14 }}>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  disabled={loadingMoreBids}
+                  onClick={() => void loadMoreBids()}
+                >
+                  {loadingMoreBids ? "Đang tải..." : "Xem thêm lịch sử đặt giá"}
+                </button>
+              </div>
             )}
           </section>
         </div>

@@ -28,6 +28,8 @@ export function applyAuctionUpdate(
 export function useAuctionStream(auctionId: string) {
   const [snapshot, setSnapshot] = useState<AuctionSnapshot | null>(null);
   const [bids, setBids] = useState<BidRecord[]>([]);
+  const [nextBidCursor, setNextBidCursor] = useState<string | null>(null);
+  const [loadingMoreBids, setLoadingMoreBids] = useState(false);
   const [streamStatus, setStreamStatus] = useState<StreamStatus>("connecting");
   const versionRef = useRef<number>(0);
 
@@ -38,8 +40,13 @@ export function useAuctionStream(auctionId: string) {
 
     const loadBids = async () => {
       try {
-        const res = await apiFetch<{ items: BidRecord[] }>(`/v1/auctions/${auctionId}/bids?limit=20`);
-        if (!closed) setBids(res.items);
+        const res = await apiFetch<{ items: BidRecord[]; nextCursor: string | null }>(
+          `/v1/auctions/${auctionId}/bids?limit=20`,
+        );
+        if (!closed) {
+          setBids(res.items);
+          setNextBidCursor(res.nextCursor);
+        }
       } catch {
         // Ignore transient fetch error
       }
@@ -147,5 +154,31 @@ export function useAuctionStream(auctionId: string) {
     };
   }, [auctionId]);
 
-  return { snapshot, bids, streamStatus };
+  const loadMoreBids = async () => {
+    if (!nextBidCursor || loadingMoreBids) return;
+    setLoadingMoreBids(true);
+    try {
+      const res = await apiFetch<{ items: BidRecord[]; nextCursor: string | null }>(
+        `/v1/auctions/${auctionId}/bids?limit=20&cursor=${encodeURIComponent(nextBidCursor)}`,
+      );
+      setBids((prev) => {
+        const seen = new Set(prev.map((b) => b.bidId));
+        return [...prev, ...res.items.filter((b) => !seen.has(b.bidId))];
+      });
+      setNextBidCursor(res.nextCursor);
+    } catch {
+      // Ignore transient pagination error
+    } finally {
+      setLoadingMoreBids(false);
+    }
+  };
+
+  return {
+    snapshot,
+    bids,
+    hasMoreBids: nextBidCursor !== null,
+    loadingMoreBids,
+    loadMoreBids,
+    streamStatus,
+  };
 }
