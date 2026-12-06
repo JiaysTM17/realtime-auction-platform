@@ -37,6 +37,7 @@ function AuctionApp() {
   const [inviteMode, setInviteMode] = useState(false);
   const [inviteToken, setInviteToken] = useState("");
   const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
+  const [submittingAuth, setSubmittingAuth] = useState(false);
 
   const [tab, setTab] = useState<Tab>("catalog");
   const [searchQ, setSearchQ] = useState("");
@@ -103,6 +104,7 @@ function AuctionApp() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError(null);
+    setSubmittingAuth(true);
     try {
       const s = await apiFetch<SessionInfo>("/v1/sessions", {
         method: "POST",
@@ -112,6 +114,8 @@ function AuctionApp() {
       setSession(s);
     } catch {
       setLoginError("Tài khoản hoặc mật khẩu không đúng.");
+    } finally {
+      setSubmittingAuth(false);
     }
   };
 
@@ -125,6 +129,7 @@ function AuctionApp() {
     e.preventDefault();
     setLoginError(null);
     setInviteSuccess(null);
+    setSubmittingAuth(true);
     try {
       await apiFetch("/v1/invites/accept", {
         method: "POST",
@@ -136,6 +141,8 @@ function AuctionApp() {
       setPassword("");
     } catch {
       setLoginError("Mã mời không hợp lệ, đã hết hạn hoặc mật khẩu dưới 10 ký tự.");
+    } finally {
+      setSubmittingAuth(false);
     }
   };
 
@@ -169,6 +176,7 @@ function AuctionApp() {
               <input
                 id="inv-pw"
                 type="password"
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••••"
@@ -180,6 +188,7 @@ function AuctionApp() {
               <label htmlFor="login-id">Mã định danh</label>
               <input
                 id="login-id"
+                autoComplete="username"
                 value={loginId}
                 onChange={(e) => {
                   setLoginId(e.target.value);
@@ -192,6 +201,7 @@ function AuctionApp() {
               <input
                 id="login-pw"
                 type="password"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
@@ -213,8 +223,14 @@ function AuctionApp() {
               {loginError}
             </p>
           )}
-          <button type="submit" className="btn-primary" style={{ width: "100%", marginTop: 6 }}>
-            {inviteMode ? "Kích hoạt tài khoản" : "Đăng nhập vào Sàn"}
+          <button type="submit" className="btn-primary" disabled={submittingAuth} style={{ width: "100%", marginTop: 6 }}>
+            {submittingAuth
+              ? inviteMode
+                ? "Đang kích hoạt..."
+                : "Đang đăng nhập..."
+              : inviteMode
+                ? "Kích hoạt tài khoản"
+                : "Đăng nhập vào Sàn"}
           </button>
           <button
             type="button"
