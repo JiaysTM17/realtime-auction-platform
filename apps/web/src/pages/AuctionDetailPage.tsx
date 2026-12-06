@@ -10,6 +10,16 @@ interface Props {
   onBack: () => void;
 }
 
+function formatCountdown(endsAtIso: string, nowMs: number): string {
+  const diff = Math.max(0, Math.floor((Date.parse(endsAtIso) - nowMs) / 1000));
+  if (diff === 0) return "Đã đến giờ đóng";
+  const h = Math.floor(diff / 3600);
+  const m = Math.floor((diff % 3600) / 60);
+  const s = diff % 60;
+  if (h > 0) return `${h}g ${String(m).padStart(2, "0")}p ${String(s).padStart(2, "0")}s`;
+  return `${m}p ${String(s).padStart(2, "0")}s`;
+}
+
 export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
   const { snapshot, bids, streamStatus } = useAuctionStream(auctionId);
   const [amountInput, setAmountInput] = useState("");
@@ -19,10 +29,16 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [wonOrder, setWonOrder] = useState<OrderRecord | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const pendingKeyRef = useRef<string | null>(null);
   const bidBtnRef = useRef<HTMLButtonElement | null>(null);
   const confirmBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     if (snapshot?.state === "sold") {
@@ -44,14 +60,28 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
   if (!snapshot) {
     return (
       <main className="container">
-        <button type="button" onClick={onBack}>← Quay lại danh mục</button>
-        <p role="status">Đang tải thông tin phiên đấu giá...</p>
+        <button type="button" className="btn-ghost" onClick={onBack}>
+          ← Quay lại danh mục
+        </button>
+        <div className="card" style={{ marginTop: 16 }}>
+          <p role="status" className="muted" style={{ margin: 0 }}>
+            Đang tải thông tin phòng đấu giá...
+          </p>
+        </div>
       </main>
     );
   }
 
   const isLeading = myLatestBid !== null && snapshot.leadingBidId === myLatestBid.bidId;
   const canBid = snapshot.bidAvailability === "OPEN" && streamStatus === "connected" && !submitting;
+
+  const quickIncrements = snapshot.minimum
+    ? [
+        { label: "Tối thiểu", val: BigInt(snapshot.minimum) },
+        { label: "+1 bước", val: BigInt(snapshot.minimum) + BigInt(snapshot.increment) },
+        { label: "+2 bước", val: BigInt(snapshot.minimum) + BigInt(snapshot.increment) * 2n },
+      ]
+    : [];
 
   const closeModal = () => {
     setModalOpen(false);
@@ -102,73 +132,181 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
 
   return (
     <main className="container">
-      <button type="button" onClick={onBack}>← Quay lại danh mục</button>
-
-      {/* Vùng 1: Đầu trang */}
-      <header className="card">
-        <h1>{snapshot.title}</h1>
-        <p className="muted">Mã phiên: {snapshot.id} · Người bán: {snapshot.sellerAlias}</p>
-        {snapshot.displayState === "cancelled" && (
-          <div role="alert" className="banner-alert">
-            Phiên đấu giá đã bị hủy: {snapshot.publicCancelReason}
-          </div>
-        )}
-        <p>{snapshot.description}</p>
-      </header>
-
-      {/* Vùng 2: Giá & Thời gian */}
-      <section className="card">
-        <h2>
-          {snapshot.currentPrice
-            ? `Giá hiện tại: ${formatVnd(snapshot.currentPrice)}`
-            : `Giá mở: ${formatVnd(snapshot.startPrice)}`}
-        </h2>
-        {snapshot.minimum && <p>Đặt từ {formatVnd(snapshot.minimum)} trở lên</p>}
-        <p>
-          Đóng lúc: {new Date(snapshot.endsAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })} (Giờ VN)
-        </p>
-        <p className="muted">
-          Trạng thái mạng: {streamStatus === "connected" ? "Đã kết nối trực tiếp" : "Đang đồng bộ lại dữ liệu..."}
-        </p>
-      </section>
-
-      {/* Vùng 4: Phản hồi trạng thái (ARIA Live) */}
-      <section aria-live="polite" role="status" className="card">
-        {streamStatus === "syncing" && (
-          <p role="alert">Đang đồng bộ lại dữ liệu... Thao tác đặt giá tạm khóa.</p>
-        )}
-        {snapshot.displayState === "closing" && <p>Đang chốt kết quả...</p>}
-        {isLeading && snapshot.displayState === "live" && (
-          <p><strong>Bạn đang dẫn đầu với mức {formatVnd(snapshot.currentPrice ?? "0")}</strong></p>
-        )}
-        {wonOrder && (
-          <p><strong>Chúc mừng! Bạn đã thắng phiên này với giá {formatVnd(wonOrder.finalAmount)}</strong> (Mã đơn: {wonOrder.id})</p>
-        )}
-        {statusMessage && <p>{statusMessage}</p>}
-        {errorMessage && <p role="alert">{errorMessage}</p>}
-      </section>
-
-      {/* Vùng 3: Thao tác Đặt giá */}
-      <section className="card">
-        <label htmlFor="bid-amount">Số tiền đặt (VND)</label>
-        <input
-          id="bid-amount"
-          type="text"
-          inputMode="numeric"
-          value={amountInput}
-          onChange={(e) => setAmountInput(e.target.value)}
-          placeholder={snapshot.minimum ?? "Nhập số tiền"}
-          disabled={!canBid}
-        />
-        <button
-          ref={bidBtnRef}
-          type="button"
-          disabled={!canBid || !amountInput.trim()}
-          onClick={() => setModalOpen(true)}
-        >
-          Đặt giá
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
+        <button type="button" className="btn-ghost" onClick={onBack}>
+          ← Quay lại danh mục
         </button>
-      </section>
+        <span className={streamStatus === "connected" ? "badge badge-live" : "badge badge-closing"}>
+          {streamStatus === "connected" && <span className="live-dot" aria-hidden="true" />}
+          {streamStatus === "connected" ? "Kết nối trực tiếp (SSE)" : "Đang đồng bộ lại dữ liệu..."}
+        </span>
+      </div>
+
+      <div className="auction-layout">
+        <div>
+          {/* Vùng 1: Đầu trang & Ảnh */}
+          <header className="card">
+            <span className="brand-kicker">Phiên #{snapshot.id.slice(0, 8)}</span>
+            <h1>{snapshot.title}</h1>
+            <p className="muted">
+              Người bán: <strong>{snapshot.sellerAlias}</strong> · Phiên bản dữ liệu v{snapshot.version}
+            </p>
+            {snapshot.displayState === "cancelled" && (
+              <div role="alert" className="banner-alert">
+                Phiên đấu giá đã bị hủy: {snapshot.publicCancelReason}
+              </div>
+            )}
+            <p style={{ lineHeight: 1.65 }}>{snapshot.description}</p>
+            {snapshot.imageIds.length > 0 && (
+              <div className="gallery-grid">
+                {snapshot.imageIds.map((imgId) => (
+                  <img
+                    key={imgId}
+                    className="gallery-img"
+                    src={`/v1/images/${imgId}`}
+                    alt={snapshot.title}
+                  />
+                ))}
+              </div>
+            )}
+          </header>
+
+          {/* Vùng 5: Lịch sử giá ẩn danh */}
+          <section className="card">
+            <h2>Lịch sử đặt giá ẩn danh</h2>
+            {bids.length === 0 ? (
+              <p className="muted">Chưa có lượt đặt giá nào. Hãy là người mở giá đầu tiên.</p>
+            ) : (
+              <ul className="bid-feed">
+                {bids.map((b, idx) => (
+                  <li key={b.bidId}>
+                    <span>
+                      <strong>{b.bidderAlias}</strong>
+                      {idx === 0 && (
+                        <span className="badge badge-live" style={{ marginLeft: 8 }}>
+                          Dẫn đầu
+                        </span>
+                      )}
+                    </span>
+                    <span className="mono" style={{ fontWeight: 700 }}>
+                      {formatVnd(b.amount)}
+                    </span>
+                    <span className="muted" style={{ fontSize: "0.8rem" }}>
+                      {new Date(b.acceptedAt).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <div className="sticky-console">
+          {/* Vùng 2: Giá & Thời gian */}
+          <section className="card">
+            <div className="price-block" style={{ marginBottom: 14 }}>
+              <span className="price-label">
+                {snapshot.currentPrice ? "Giá dẫn đầu hiện tại" : "Giá khởi điểm"}
+              </span>
+              <span className="price-value-lg">
+                {formatVnd(snapshot.currentPrice ?? snapshot.startPrice)}
+              </span>
+            </div>
+
+            <div className="auction-meta-row" style={{ marginBottom: 8 }}>
+              <span className="muted">Bước giá tối thiểu</span>
+              <span className="mono">{formatVnd(snapshot.increment)}</span>
+            </div>
+            {snapshot.minimum && (
+              <div className="auction-meta-row" style={{ marginBottom: 8 }}>
+                <span className="muted">Mức đặt hợp lệ tiếp theo</span>
+                <strong className="mono">{formatVnd(snapshot.minimum)}</strong>
+              </div>
+            )}
+            <div className="auction-meta-row" style={{ marginBottom: 8 }}>
+              <span className="muted">Còn lại</span>
+              <strong className="mono">{formatCountdown(snapshot.endsAt, nowMs)}</strong>
+            </div>
+            <p className="muted" style={{ marginBottom: 0 }}>
+              Đóng lúc: {new Date(snapshot.endsAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })} (Giờ VN)
+            </p>
+          </section>
+
+          {/* Vùng 4: Phản hồi trạng thái (ARIA Live) */}
+          {(streamStatus === "syncing" ||
+            snapshot.displayState === "closing" ||
+            (isLeading && snapshot.displayState === "live") ||
+            wonOrder ||
+            statusMessage ||
+            errorMessage) && (
+            <section aria-live="polite" role="status" className="card">
+              {streamStatus === "syncing" && (
+                <p role="alert" className="alert-error">
+                  Đang đồng bộ lại dữ liệu... Thao tác đặt giá tạm khóa.
+                </p>
+              )}
+              {snapshot.displayState === "closing" && <p className="muted">Đang chốt kết quả...</p>}
+              {isLeading && snapshot.displayState === "live" && (
+                <p className="alert-box alert-success">
+                  Bạn đang dẫn đầu với mức {formatVnd(snapshot.currentPrice ?? "0")}
+                </p>
+              )}
+              {wonOrder && (
+                <p className="alert-box alert-success">
+                  Chúc mừng! Bạn đã thắng phiên này với giá {formatVnd(wonOrder.finalAmount)} (Mã đơn: {wonOrder.id})
+                </p>
+              )}
+              {statusMessage && <p className="alert-box alert-success">{statusMessage}</p>}
+              {errorMessage && (
+                <p role="alert" className="alert-error">
+                  {errorMessage}
+                </p>
+              )}
+            </section>
+          )}
+
+          {/* Vùng 3: Thao tác Đặt giá */}
+          <section className="card">
+            <h2 style={{ fontSize: "1.15rem", marginBottom: 10 }}>Đặt giá trực tiếp</h2>
+            {quickIncrements.length > 0 && (
+              <div className="quick-bids">
+                {quickIncrements.map((q) => (
+                  <button
+                    key={q.label}
+                    type="button"
+                    className="btn-ghost"
+                    disabled={!canBid}
+                    onClick={() => setAmountInput(q.val.toString())}
+                  >
+                    {q.label} ({formatVnd(q.val)})
+                  </button>
+                ))}
+              </div>
+            )}
+            <label htmlFor="bid-amount">Số tiền đặt (VND)</label>
+            <input
+              id="bid-amount"
+              type="text"
+              inputMode="numeric"
+              className="mono"
+              value={amountInput}
+              onChange={(e) => setAmountInput(e.target.value)}
+              placeholder={snapshot.minimum ?? "Nhập số tiền"}
+              disabled={!canBid}
+            />
+            <button
+              ref={bidBtnRef}
+              type="button"
+              className="btn-primary"
+              style={{ width: "100%" }}
+              disabled={!canBid || !amountInput.trim()}
+              onClick={() => setModalOpen(true)}
+            >
+              Đặt giá ngay
+            </button>
+          </section>
+        </div>
+      </div>
 
       {/* Hộp xác nhận 2 bước (WCAG 2.2 AA Focus Restore) */}
       {modalOpen && (
@@ -182,36 +320,33 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
           }}
         >
           <div className="modal-box">
+            <span className="brand-kicker">Xác nhận giao dịch</span>
             <h2 id="confirm-title">Xác nhận đặt giá</h2>
-            <p>Món hàng: <strong>{snapshot.title}</strong></p>
-            <p>Số tiền đặt: <strong>{formatVnd(amountInput.replace(/\D/g, "") || "0")}</strong></p>
+            <p>
+              Món hàng: <strong>{snapshot.title}</strong>
+            </p>
+            <div className="price-block" style={{ margin: "12px 0" }}>
+              <span className="price-label">Số tiền đặt cam kết</span>
+              <span className="price-value">{formatVnd(amountInput.replace(/\D/g, "") || "0")}</span>
+            </div>
             <p className="muted">Giờ đóng cố định. Lệnh đến sau giờ đóng sẽ bị từ chối.</p>
             <div className="modal-actions">
-              <button type="button" onClick={closeModal} disabled={submitting}>Hủy</button>
-              <button ref={confirmBtnRef} type="button" onClick={() => void handleConfirmBid()} disabled={submitting}>
+              <button type="button" className="btn-ghost" onClick={closeModal} disabled={submitting}>
+                Hủy
+              </button>
+              <button
+                ref={confirmBtnRef}
+                type="button"
+                className="btn-primary"
+                onClick={() => void handleConfirmBid()}
+                disabled={submitting}
+              >
                 {submitting ? "Đang gửi..." : "Xác nhận đặt giá"}
               </button>
             </div>
           </div>
         </div>
       )}
-
-      {/* Vùng 5: Lịch sử giá ẩn danh */}
-      <section className="card">
-        <h2>Lịch sử đặt giá</h2>
-        {bids.length === 0 ? (
-          <p>Chưa có lượt đặt giá nào.</p>
-        ) : (
-          <ul>
-            {bids.map((b) => (
-              <li key={b.bidId}>
-                {b.bidderAlias} — {formatVnd(b.amount)} —{" "}
-                {new Date(b.acceptedAt).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </main>
   );
 }

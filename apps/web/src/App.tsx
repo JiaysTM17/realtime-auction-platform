@@ -21,10 +21,33 @@ interface CatalogItem {
   displayState: string;
   startPrice: string;
   currentPrice: string | null;
+  coverImageId?: string | null;
   endsAt: string;
 }
 
 type Tab = "catalog" | "seller" | "moderation" | "orders" | "operations";
+
+function stateBadge(displayState: string) {
+  switch (displayState) {
+    case "live":
+      return (
+        <span className="badge badge-live">
+          <span className="live-dot" aria-hidden="true" />
+          Đang diễn ra
+        </span>
+      );
+    case "scheduled":
+      return <span className="badge badge-scheduled">Sắp mở</span>;
+    case "closing":
+      return <span className="badge badge-closing">Đang chốt</span>;
+    case "sold":
+      return <span className="badge badge-sold">Đã bán</span>;
+    case "cancelled":
+      return <span className="badge badge-cancelled">Đã hủy</span>;
+    default:
+      return <span className="badge badge-neutral">{displayState}</span>;
+  }
+}
 
 function AuctionApp() {
   const [session, setSession] = useState<SessionInfo | null>(null);
@@ -58,7 +81,9 @@ function AuctionApp() {
     if (stateFilter) params.set("state", stateFilter);
     if (cursor) params.set("cursor", cursor);
     try {
-      const res = await apiFetch<{ items: CatalogItem[]; nextCursor: string | null }>(`/v1/auctions?${params.toString()}`);
+      const res = await apiFetch<{ items: CatalogItem[]; nextCursor: string | null }>(
+        `/v1/auctions?${params.toString()}`,
+      );
       setItems((prev) => (cursor ? [...prev, ...res.items] : res.items));
       setNextCursor(res.nextCursor);
     } catch {
@@ -97,16 +122,38 @@ function AuctionApp() {
 
   if (!session) {
     return (
-      <main className="container">
-        <h1>Sàn Đấu giá Thời gian thực (Pilot)</h1>
-        <form className="card" onSubmit={(e) => void handleLogin(e)}>
-          <h2>Đăng nhập thành viên được mời (S01)</h2>
+      <main className="auth-shell">
+        <form className="auth-card" onSubmit={(e) => void handleLogin(e)}>
+          <span className="brand-kicker">Aurelia Auction · Pilot</span>
+          <h1>Sàn Đấu giá Thời gian thực</h1>
+          <p className="muted" style={{ marginBottom: 20 }}>
+            Đăng nhập bằng tài khoản thành viên được mời để tham gia đặt giá trực tiếp và quản lý phiên.
+          </p>
           <label htmlFor="login-id">Mã định danh</label>
-          <input id="login-id" value={loginId} onChange={(e) => setLoginId(e.target.value)} required />
+          <input
+            id="login-id"
+            value={loginId}
+            onChange={(e) => setLoginId(e.target.value)}
+            placeholder="vd: bidder1@pilot.local"
+            required
+          />
           <label htmlFor="login-pw">Mật khẩu</label>
-          <input id="login-pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-          {loginError && <p role="alert">{loginError}</p>}
-          <button type="submit">Đăng nhập</button>
+          <input
+            id="login-pw"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••••••"
+            required
+          />
+          {loginError && (
+            <p role="alert" className="alert-error">
+              {loginError}
+            </p>
+          )}
+          <button type="submit" className="btn-primary" style={{ width: "100%", marginTop: 6 }}>
+            Đăng nhập vào Sàn
+          </button>
         </form>
       </main>
     );
@@ -126,63 +173,163 @@ function AuctionApp() {
 
   return (
     <main className="container">
-      <header className="card">
-        <h1>Sàn Đấu giá Thời gian thực</h1>
-        <p>Xin chào: <strong>{session.account.displayName}</strong> ({role})</p>
-        <nav aria-label="Điều hướng chính" className="modal-actions" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
-          <button type="button" onClick={() => setTab("catalog")}>Danh mục</button>
-          <button type="button" onClick={() => setTab("seller")}>Tin của tôi</button>
-          <button type="button" onClick={() => setTab("orders")}>Đơn của tôi</button>
+      <header className="topbar">
+        <div className="topbar-brand">
+          <span className="brand-kicker" style={{ marginBottom: 4 }}>
+            Aurelia Auction House
+          </span>
+          <h1>Sàn Đấu giá Thời gian thực</h1>
+        </div>
+
+        <nav aria-label="Điều hướng chính" className="nav-pills">
+          <button
+            type="button"
+            className={tab === "catalog" ? "btn-active" : "btn-ghost"}
+            onClick={() => setTab("catalog")}
+          >
+            Danh mục
+          </button>
+          <button
+            type="button"
+            className={tab === "seller" ? "btn-active" : "btn-ghost"}
+            onClick={() => setTab("seller")}
+          >
+            Tin của tôi
+          </button>
+          <button
+            type="button"
+            className={tab === "orders" ? "btn-active" : "btn-ghost"}
+            onClick={() => setTab("orders")}
+          >
+            Đơn của tôi
+          </button>
           {(role === "moderator" || role === "admin") && (
-            <button type="button" onClick={() => setTab("moderation")}>Kiểm duyệt</button>
+            <button
+              type="button"
+              className={tab === "moderation" ? "btn-active" : "btn-ghost"}
+              onClick={() => setTab("moderation")}
+            >
+              Kiểm duyệt
+            </button>
           )}
           {(role === "operations" || role === "admin") && (
-            <button type="button" onClick={() => setTab("operations")}>Vận hành</button>
+            <button
+              type="button"
+              className={tab === "operations" ? "btn-active" : "btn-ghost"}
+              onClick={() => setTab("operations")}
+            >
+              Vận hành
+            </button>
           )}
-          <button type="button" onClick={() => void handleLogout()}>Đăng xuất</button>
         </nav>
+
+        <div className="topbar-user">
+          <span>
+            <strong>{session.account.displayName}</strong> · <span className="badge badge-neutral">{role}</span>
+          </span>
+          <button type="button" className="btn-ghost" onClick={() => void handleLogout()}>
+            Đăng xuất
+          </button>
+        </div>
       </header>
 
       {tab === "catalog" && (
         <section>
-          <div className="card">
-            <label htmlFor="q-search">Tìm theo tiêu đề</label>
-            <input id="q-search" value={searchQ} onChange={(e) => setSearchQ(e.target.value)} placeholder="Nhập tên món hàng..." />
-            <label htmlFor="q-state">Lọc trạng thái</label>
-            <select id="q-state" value={stateFilter} onChange={(e) => setStateFilter(e.target.value)}>
-              <option value="">Tất cả trạng thái công khai</option>
-              <option value="scheduled">Sắp mở (scheduled)</option>
-              <option value="live">Đang diễn ra (live)</option>
-              <option value="closing">Đang chốt (closing)</option>
-              <option value="sold">Đã bán (sold)</option>
-              <option value="expired">Hết hạn (expired)</option>
-              <option value="cancelled">Đã hủy (cancelled)</option>
-            </select>
-            <button type="button" onClick={() => void fetchCatalog(null)}>Tìm kiếm</button>
+          <div className="card filter-bar">
+            <div>
+              <label htmlFor="q-search">Tìm theo tiêu đề</label>
+              <input
+                id="q-search"
+                value={searchQ}
+                onChange={(e) => setSearchQ(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void fetchCatalog(null);
+                }}
+                placeholder="Nhập tên tác phẩm, món hàng..."
+                style={{ marginBottom: 0 }}
+              />
+            </div>
+            <div>
+              <label htmlFor="q-state">Lọc trạng thái</label>
+              <select
+                id="q-state"
+                value={stateFilter}
+                onChange={(e) => setStateFilter(e.target.value)}
+                style={{ marginBottom: 0 }}
+              >
+                <option value="">Tất cả trạng thái công khai</option>
+                <option value="scheduled">Sắp mở (scheduled)</option>
+                <option value="live">Đang diễn ra (live)</option>
+                <option value="closing">Đang chốt (closing)</option>
+                <option value="sold">Đã bán (sold)</option>
+                <option value="expired">Hết hạn (expired)</option>
+                <option value="cancelled">Đã hủy (cancelled)</option>
+              </select>
+            </div>
+            <button type="button" className="btn-primary" onClick={() => void fetchCatalog(null)}>
+              Tìm kiếm
+            </button>
           </div>
 
-          {loadingCatalog && <p role="status">Đang tải danh mục...</p>}
+          {loadingCatalog && <p role="status" className="muted">Đang tải danh mục phiên...</p>}
           {catalogError && (
-            <div role="alert" className="card">
-              <p>{catalogError}</p>
-              <button type="button" onClick={() => void fetchCatalog(null)}>Thử lại</button>
+            <div role="alert" className="card alert-error">
+              <p style={{ marginTop: 0 }}>{catalogError}</p>
+              <button type="button" onClick={() => void fetchCatalog(null)}>
+                Thử lại
+              </button>
             </div>
           )}
           {!loadingCatalog && !catalogError && items.length === 0 && (
-            <p className="card">Không có phiên đấu giá nào phù hợp.</p>
+            <div className="card muted">Không có phiên đấu giá nào phù hợp với bộ lọc hiện tại.</div>
           )}
+
           <div className="grid">
             {items.map((item) => (
-              <article key={item.id} className="card">
-                <h2>{item.title}</h2>
-                <p>Trạng thái: <strong>{item.displayState}</strong></p>
-                <p>Giá: {formatVnd(item.currentPrice ?? item.startPrice)}</p>
-                <button type="button" onClick={() => setSelectedId(item.id)}>Xem chi tiết & Đặt giá</button>
+              <article key={item.id} className="auction-card">
+                {item.coverImageId ? (
+                  <img
+                    className="auction-thumb"
+                    src={`/v1/images/${item.coverImageId}`}
+                    alt={item.title}
+                    loading="lazy"
+                  />
+                ) : (
+                  <div className="auction-thumb">Phiên đấu giá tuyển chọn</div>
+                )}
+                <div className="auction-card-body">
+                  <div className="auction-meta-row">
+                    {stateBadge(item.displayState)}
+                    <span className="muted" style={{ fontSize: "0.78rem" }}>
+                      Đóng {new Date(item.endsAt).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
+                    </span>
+                  </div>
+                  <h2>{item.title}</h2>
+                  <div className="price-block">
+                    <span className="price-label">
+                      {item.currentPrice ? "Giá dẫn đầu hiện tại" : "Giá khởi điểm"}
+                    </span>
+                    <span className="price-value">{formatVnd(item.currentPrice ?? item.startPrice)}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    style={{ marginTop: "auto", width: "100%" }}
+                    onClick={() => setSelectedId(item.id)}
+                  >
+                    Vào phòng đấu giá
+                  </button>
+                </div>
               </article>
             ))}
           </div>
+
           {nextCursor && (
-            <button type="button" onClick={() => void fetchCatalog(nextCursor)}>Tải thêm phiên</button>
+            <div style={{ textAlign: "center", marginTop: 24 }}>
+              <button type="button" className="btn-ghost" onClick={() => void fetchCatalog(nextCursor)}>
+                Tải thêm phiên đấu giá
+              </button>
+            </div>
           )}
         </section>
       )}
