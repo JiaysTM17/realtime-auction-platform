@@ -75,12 +75,14 @@ function AuctionApp() {
       .catch(() => setSession(null));
   }, []);
 
-  const fetchCatalog = async (cursor?: string | null) => {
+  const fetchCatalog = async (cursor?: string | null, overrides?: { q?: string; state?: string }) => {
     setLoadingCatalog(true);
     setCatalogError(null);
+    const qVal = overrides?.q !== undefined ? overrides.q : searchQ;
+    const stateVal = overrides?.state !== undefined ? overrides.state : stateFilter;
     const params = new URLSearchParams({ limit: "20" });
-    if (searchQ.trim()) params.set("q", searchQ.trim());
-    if (stateFilter) params.set("state", stateFilter);
+    if (qVal.trim()) params.set("q", qVal.trim());
+    if (stateVal) params.set("state", stateVal);
     if (cursor) params.set("cursor", cursor);
     try {
       const res = await apiFetch<{ items: CatalogItem[]; nextCursor: string | null }>(
@@ -356,9 +358,24 @@ function AuctionApp() {
                 <option value="cancelled">Đã hủy (cancelled)</option>
               </select>
             </div>
-            <button type="button" className="btn-primary" onClick={() => void fetchCatalog(null)}>
-              Tìm kiếm
-            </button>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button type="button" className="btn-primary" disabled={loadingCatalog} onClick={() => void fetchCatalog(null)}>
+                {loadingCatalog ? "Đang tìm..." : "Tìm kiếm"}
+              </button>
+              {(searchQ.trim() || stateFilter) && (
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => {
+                    setSearchQ("");
+                    setStateFilter("");
+                    void fetchCatalog(null, { q: "", state: "" });
+                  }}
+                >
+                  Xóa lọc
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="section-header" style={{ marginBottom: 14 }}>
@@ -419,6 +436,7 @@ function AuctionApp() {
                   onClick={() => {
                     setSearchQ("");
                     setStateFilter("");
+                    void fetchCatalog(null, { q: "", state: "" });
                   }}
                 >
                   Đặt lại bộ lọc
@@ -471,8 +489,8 @@ function AuctionApp() {
 
           {nextCursor && (
             <div style={{ textAlign: "center", marginTop: 24 }}>
-              <button type="button" className="btn-ghost" onClick={() => void fetchCatalog(nextCursor)}>
-                Tải thêm phiên đấu giá
+              <button type="button" className="btn-ghost" disabled={loadingCatalog} onClick={() => void fetchCatalog(nextCursor)}>
+                {loadingCatalog ? "Đang tải thêm..." : "Tải thêm phiên đấu giá"}
               </button>
             </div>
           )}
