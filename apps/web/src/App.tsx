@@ -2,6 +2,7 @@ import { formatVnd } from "@auction/domain";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { apiFetch, setCsrfToken } from "./api/client";
+import { getAuctionBadgeMeta, StatusBadge } from "./components/StatusBadge";
 import { formatCountdown } from "./lib/format";
 import { AuctionDetailPage } from "./pages/AuctionDetailPage";
 import { ModerationPage } from "./pages/ModerationPage";
@@ -27,28 +28,6 @@ interface CatalogItem {
 }
 
 type Tab = "catalog" | "seller" | "moderation" | "orders" | "operations";
-
-function stateBadge(displayState: string) {
-  switch (displayState) {
-    case "live":
-      return (
-        <span className="badge badge-live">
-          <span className="live-dot" aria-hidden="true" />
-          Đang diễn ra
-        </span>
-      );
-    case "scheduled":
-      return <span className="badge badge-scheduled">Sắp mở</span>;
-    case "closing":
-      return <span className="badge badge-closing">Đang chốt</span>;
-    case "sold":
-      return <span className="badge badge-sold">Đã bán</span>;
-    case "cancelled":
-      return <span className="badge badge-cancelled">Đã hủy</span>;
-    default:
-      return <span className="badge badge-neutral">{displayState}</span>;
-  }
-}
 
 function AuctionApp() {
   const [session, setSession] = useState<SessionInfo | null>(null);
@@ -401,7 +380,7 @@ function AuctionApp() {
                 )}
                 <div className="auction-card-body">
                   <div className="auction-meta-row">
-                    {stateBadge(item.displayState)}
+                    <StatusBadge meta={getAuctionBadgeMeta(item.displayState)} />
                     <span className="muted mono" style={{ fontSize: "0.78rem" }}>
                       {item.displayState === "live"
                         ? formatCountdown(item.endsAt, nowMs)
@@ -442,6 +421,11 @@ function AuctionApp() {
       {tab === "moderation" && <ModerationPage currentUserId={session.account.id} />}
       {tab === "orders" && <OrdersPage />}
       {tab === "operations" && <OperationsPage />}
+
+      <footer className="site-footer">
+        <span>Aurelia Auction House · Real-time SSE & PostgreSQL Row-Locking</span>
+        <span className="mono">UTC+7 (Asia/Ho_Chi_Minh)</span>
+      </footer>
     </main>
   );
 }

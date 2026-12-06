@@ -1,6 +1,7 @@
 import { formatVnd } from "@auction/domain";
 import { useEffect, useState } from "react";
 import { ApiClientError, apiFetch } from "../api/client";
+import { getAuctionBadgeMeta, StatusBadge } from "../components/StatusBadge";
 
 interface MyAuction {
   id: string;
@@ -10,21 +11,6 @@ interface MyAuction {
   increment: string | null;
   version: number;
   returnReason: string | null;
-}
-
-function sellerStateBadge(state: string) {
-  switch (state) {
-    case "approved":
-      return <span className="badge badge-live">Đã duyệt</span>;
-    case "review":
-      return <span className="badge badge-scheduled">Chờ kiểm duyệt</span>;
-    case "sold":
-      return <span className="badge badge-sold">Đã bán</span>;
-    case "cancelled":
-      return <span className="badge badge-cancelled">Đã hủy</span>;
-    default:
-      return <span className="badge badge-neutral">Bản nháp</span>;
-  }
 }
 
 function toLocalInputValue(offsetMinutes: number): string {
@@ -260,7 +246,7 @@ export function SellerAuctionsPage() {
           {items.map((a) => (
             <article key={a.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div className="auction-meta-row">
-                {sellerStateBadge(a.state)}
+                <StatusBadge meta={getAuctionBadgeMeta(a.state)} />
                 <span className="muted mono" style={{ fontSize: "0.78rem" }}>
                   v{a.version}
                 </span>

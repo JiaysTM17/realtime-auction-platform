@@ -2,17 +2,7 @@ import type { OrderRecord } from "@auction/contracts";
 import { formatVnd } from "@auction/domain";
 import { useEffect, useState } from "react";
 import { apiFetch } from "../api/client";
-
-function orderStatusBadge(status: OrderRecord["status"]) {
-  switch (status) {
-    case "completed":
-      return <span className="badge badge-live">Hoàn tất</span>;
-    case "cancelled":
-      return <span className="badge badge-cancelled">Đã hủy</span>;
-    default:
-      return <span className="badge badge-scheduled">Chờ xử lý</span>;
-  }
-}
+import { getOrderBadgeMeta, StatusBadge } from "../components/StatusBadge";
 
 export function OrdersPage() {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
@@ -48,7 +38,7 @@ export function OrdersPage() {
           {orders.map((o) => (
             <article key={o.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <div className="auction-meta-row">
-                {orderStatusBadge(o.status)}
+                <StatusBadge meta={getOrderBadgeMeta(o.status)} />
                 <span className="muted mono" style={{ fontSize: "0.78rem" }}>
                   v{o.version}
                 </span>
