@@ -345,24 +345,32 @@ function AuctionApp() {
             </button>
           </div>
 
-          <div className="nav-pills" style={{ marginBottom: 18 }}>
-            {[
-              { value: "", label: "Tất cả" },
-              { value: "live", label: "Đang diễn ra" },
-              { value: "scheduled", label: "Sắp mở" },
-              { value: "sold", label: "Đã bán" },
-              { value: "cancelled", label: "Đã hủy" },
-            ].map((chip) => (
-              <button
-                key={chip.value || "all"}
-                type="button"
-                className={stateFilter === chip.value ? "btn-active" : "btn-ghost"}
-                style={{ padding: "6px 12px", fontSize: "0.82rem" }}
-                onClick={() => setStateFilter(chip.value)}
-              >
-                {chip.label}
-              </button>
-            ))}
+          <div className="section-header" style={{ marginBottom: 14 }}>
+            <div className="nav-pills" style={{ marginBottom: 0 }}>
+              {[
+                { value: "", label: "Tất cả" },
+                { value: "live", label: "Đang diễn ra" },
+                { value: "scheduled", label: "Sắp mở" },
+                { value: "sold", label: "Đã bán" },
+                { value: "cancelled", label: "Đã hủy" },
+              ].map((chip) => (
+                <button
+                  key={chip.value || "all"}
+                  type="button"
+                  className={stateFilter === chip.value ? "btn-active" : "btn-ghost"}
+                  style={{ padding: "6px 12px", fontSize: "0.82rem" }}
+                  onClick={() => setStateFilter(chip.value)}
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+            {!loadingCatalog && items.length > 0 && (
+              <span className="muted" style={{ fontSize: "0.82rem" }}>
+                Đang hiển thị <strong className="mono">{items.length}</strong> phiên đấu giá
+                {(searchQ.trim() || stateFilter) && " (đã lọc)"}
+              </span>
+            )}
           </div>
 
           {loadingCatalog && items.length === 0 && (

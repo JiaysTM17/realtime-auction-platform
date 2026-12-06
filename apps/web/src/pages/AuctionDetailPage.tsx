@@ -175,11 +175,38 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
             <p style={{ lineHeight: 1.65 }}>{snapshot.description}</p>
             {snapshot.imageIds.length > 0 && (
               <div>
-                <img
-                  className="gallery-hero"
-                  src={`/v1/images/${snapshot.imageIds[activeImageIdx] ?? snapshot.imageIds[0]}`}
-                  alt={snapshot.title}
-                />
+                <div className="gallery-stage">
+                  <img
+                    className="gallery-hero"
+                    src={`/v1/images/${snapshot.imageIds[activeImageIdx] ?? snapshot.imageIds[0]}`}
+                    alt={snapshot.title}
+                  />
+                  {snapshot.imageIds.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        className="gallery-nav-btn prev"
+                        aria-label="Ảnh trước"
+                        onClick={() =>
+                          setActiveImageIdx((prev) => (prev - 1 + snapshot.imageIds.length) % snapshot.imageIds.length)
+                        }
+                      >
+                        ←
+                      </button>
+                      <button
+                        type="button"
+                        className="gallery-nav-btn next"
+                        aria-label="Ảnh tiếp theo"
+                        onClick={() => setActiveImageIdx((prev) => (prev + 1) % snapshot.imageIds.length)}
+                      >
+                        →
+                      </button>
+                      <span className="gallery-counter mono">
+                        {activeImageIdx + 1} / {snapshot.imageIds.length}
+                      </span>
+                    </>
+                  )}
+                </div>
                 {snapshot.imageIds.length > 1 && (
                   <div className="gallery-thumbs">
                     {snapshot.imageIds.map((imgId, idx) => (
