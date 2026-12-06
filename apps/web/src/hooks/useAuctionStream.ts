@@ -25,6 +25,15 @@ export function applyAuctionUpdate(
   return "apply";
 }
 
+export function mergeLatestBid(prev: BidRecord[], latest: BidRecord): BidRecord[] {
+  return [latest, ...prev.filter((b) => b.bidId !== latest.bidId)];
+}
+
+export function appendBidPage(prev: BidRecord[], incoming: BidRecord[]): BidRecord[] {
+  const seen = new Set(prev.map((b) => b.bidId));
+  return [...prev, ...incoming.filter((b) => !seen.has(b.bidId))];
+}
+
 export function useAuctionStream(auctionId: string) {
   const [snapshot, setSnapshot] = useState<AuctionSnapshot | null>(null);
   const [bids, setBids] = useState<BidRecord[]>([]);
@@ -34,6 +43,10 @@ export function useAuctionStream(auctionId: string) {
   const versionRef = useRef<number>(0);
 
   useEffect(() => {
+    setSnapshot(null);
+    setBids([]);
+    setNextBidCursor(null);
+    versionRef.current = 0;
     let closed = false;
     let es: EventSource | null = null;
     let watchdog: ReturnType<typeof setTimeout> | null = null;
@@ -120,7 +133,7 @@ export function useAuctionStream(auctionId: string) {
             : prev,
         );
         if (upd.latestBid) {
-          setBids((prev) => [upd.latestBid!, ...prev.filter((b) => b.bidId !== upd.latestBid!.bidId)]);
+          setBids((prev) => mergeLatestBid(prev, upd.latestBid!));
         }
       });
 
@@ -161,10 +174,7 @@ export function useAuctionStream(auctionId: string) {
       const res = await apiFetch<{ items: BidRecord[]; nextCursor: string | null }>(
         `/v1/auctions/${auctionId}/bids?limit=20&cursor=${encodeURIComponent(nextBidCursor)}`,
       );
-      setBids((prev) => {
-        const seen = new Set(prev.map((b) => b.bidId));
-        return [...prev, ...res.items.filter((b) => !seen.has(b.bidId))];
-      });
+      setBids((prev) => appendBidPage(prev, res.items));
       setNextBidCursor(res.nextCursor);
     } catch {
       // Ignore transient pagination error
