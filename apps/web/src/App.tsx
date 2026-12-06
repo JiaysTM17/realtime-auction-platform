@@ -181,7 +181,10 @@ function AuctionApp() {
               <input
                 id="login-id"
                 value={loginId}
-                onChange={(e) => setLoginId(e.target.value)}
+                onChange={(e) => {
+                  setLoginId(e.target.value);
+                  if (loginError) setLoginError(null);
+                }}
                 placeholder="vd: bidder1@pilot.local"
                 required
               />
@@ -190,7 +193,10 @@ function AuctionApp() {
                 id="login-pw"
                 type="password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (loginError) setLoginError(null);
+                }}
                 placeholder="••••••••••••"
                 required
               />

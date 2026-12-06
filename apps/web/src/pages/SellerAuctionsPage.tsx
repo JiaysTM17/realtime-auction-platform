@@ -46,9 +46,20 @@ export function SellerAuctionsPage() {
     load();
   }, []);
 
-  const handleUploadImage = async (file: File | undefined) => {
+  const handleUploadImage = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
     if (!file) return;
     setError(null);
+    if (!["image/jpeg", "image/png"].includes(file.type)) {
+      setError("Chỉ hỗ trợ ảnh định dạng JPEG hoặc PNG.");
+      input.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Kích thước ảnh tối đa 5 MB.");
+      input.value = "";
+      return;
+    }
     const fd = new FormData();
     fd.append("file", file);
     try {
@@ -57,6 +68,8 @@ export function SellerAuctionsPage() {
       setMessage("Đã tải ảnh và xóa metadata EXIF thành công.");
     } catch (err) {
       setError(err instanceof ApiClientError ? err.payload.message : "Lỗi tải ảnh.");
+    } finally {
+      input.value = "";
     }
   };
 
@@ -213,7 +226,7 @@ export function SellerAuctionsPage() {
           id="s-img"
           type="file"
           accept="image/jpeg,image/png"
-          onChange={(e) => void handleUploadImage(e.target.files?.[0])}
+          onChange={(e) => void handleUploadImage(e.currentTarget)}
         />
 
         {imageIds.length > 0 && (
