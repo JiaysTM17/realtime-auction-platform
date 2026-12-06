@@ -6,6 +6,7 @@ import { getAuctionBadgeMeta, StatusBadge } from "../components/StatusBadge";
 interface MyAuction {
   id: string;
   title: string | null;
+  description: string | null;
   state: string;
   startPrice: string | null;
   increment: string | null;
@@ -30,6 +31,7 @@ export function SellerAuctionsPage() {
   const [imageIds, setImageIds] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
   const [editStartPrice, setEditStartPrice] = useState("");
   const [editIncrement, setEditIncrement] = useState("");
   const [editVersion, setEditVersion] = useState(1);
@@ -122,12 +124,17 @@ export function SellerAuctionsPage() {
       setError("Tiêu đề phải có ít nhất 5 ký tự.");
       return;
     }
+    if (editDescription.trim().length < 20) {
+      setError("Mô tả phải có ít nhất 20 ký tự.");
+      return;
+    }
     try {
       await apiFetch(`/v1/auctions/${id}`, {
         method: "PATCH",
         body: JSON.stringify({
           expectedVersion: editVersion,
           title: editTitle,
+          description: editDescription,
           startPrice: editStartPrice,
           increment: editIncrement,
         }),
@@ -303,6 +310,16 @@ export function SellerAuctionsPage() {
                       onChange={(e) => setEditTitle(e.target.value)}
                       style={{ marginBottom: 4 }}
                     />
+                    <label htmlFor={`ed-desc-${a.id}`} style={{ marginTop: 0 }}>
+                      Mô tả
+                    </label>
+                    <textarea
+                      id={`ed-desc-${a.id}`}
+                      rows={2}
+                      value={editDescription}
+                      onChange={(e) => setEditDescription(e.target.value)}
+                      style={{ marginBottom: 4 }}
+                    />
                     <label htmlFor={`ed-price-${a.id}`} style={{ marginTop: 0 }}>
                       Giá mở (VND)
                     </label>
@@ -342,6 +359,7 @@ export function SellerAuctionsPage() {
                       onClick={() => {
                         setEditingId(a.id);
                         setEditTitle(a.title ?? "");
+                        setEditDescription(a.description ?? "");
                         setEditStartPrice(a.startPrice ?? "100000");
                         setEditIncrement(a.increment ?? "10000");
                         setEditVersion(a.version);

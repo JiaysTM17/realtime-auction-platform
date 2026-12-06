@@ -515,7 +515,7 @@ export async function auctionRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/v1/me/auctions", { preHandler: [requireAuth] }, async (req, reply) => {
     const res = await pool.query(
-      `SELECT id, title, state, start_price::text AS "startPrice", increment::text,
+      `SELECT id, title, description, state, start_price::text AS "startPrice", increment::text,
               starts_at AS "startsAt", ends_at AS "endsAt", version, return_reason AS "returnReason",
               created_at AS "createdAt"
        FROM auction
