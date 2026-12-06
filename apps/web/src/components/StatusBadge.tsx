@@ -40,6 +40,21 @@ export function getOrderBadgeMeta(status: "new" | "completed" | "cancelled"): Ba
   }
 }
 
+export function getRoleLabel(role: string): string {
+  switch (role) {
+    case "admin":
+      return "Quản trị viên";
+    case "operations":
+      return "Vận hành";
+    case "moderator":
+      return "Kiểm duyệt viên";
+    case "member":
+      return "Thành viên";
+    default:
+      return role;
+  }
+}
+
 export function StatusBadge({ meta }: { meta: BadgeMeta }) {
   return (
     <span className={meta.className}>

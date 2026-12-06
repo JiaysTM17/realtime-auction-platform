@@ -228,6 +228,9 @@ export async function auctionRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const d = parsed.data;
+    if (d.startsAt && d.endsAt && Date.parse(d.endsAt) <= Date.parse(d.startsAt)) {
+      return sendError(req, reply, 422, "INVALID_INPUT", "Thời điểm kết thúc phải sau thời điểm bắt đầu.");
+    }
     const created = await withTransaction(async (client) => {
       const ins = await client.query<{ id: string; version: number }>(
         `INSERT INTO auction (seller_id, title, description, start_price, increment, starts_at, ends_at, state)
@@ -432,6 +435,9 @@ export async function auctionRoutes(app: FastifyInstance): Promise<void> {
       return sendError(req, reply, 422, "INVALID_INPUT", "Dữ liệu cập nhật bản nháp không hợp lệ.");
     }
     const d = parsed.data;
+    if (d.startsAt && d.endsAt && Date.parse(d.endsAt) <= Date.parse(d.startsAt)) {
+      return sendError(req, reply, 422, "INVALID_INPUT", "Thời điểm kết thúc phải sau thời điểm bắt đầu.");
+    }
     const outcome = await withTransaction(async (client) => {
       const aRes = await client.query<{ seller_id: string; state: AuctionState; version: number }>(
         `SELECT seller_id, state, version FROM auction WHERE id = $1 FOR UPDATE`,

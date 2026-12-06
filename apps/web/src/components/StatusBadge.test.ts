@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getAuctionBadgeMeta, getOrderBadgeMeta } from "./StatusBadge";
+import { getAuctionBadgeMeta, getOrderBadgeMeta, getRoleLabel } from "./StatusBadge";
 
 describe("@auction/web — StatusBadge metadata", () => {
   it("maps auction states to consistent Vietnamese labels and classes", () => {
@@ -18,5 +18,12 @@ describe("@auction/web — StatusBadge metadata", () => {
     expect(getOrderBadgeMeta("new").label).toBe("Chờ xử lý");
     expect(getOrderBadgeMeta("completed").className).toBe("badge badge-live");
     expect(getOrderBadgeMeta("cancelled").className).toBe("badge badge-cancelled");
+  });
+
+  it("maps account roles to Vietnamese display labels", () => {
+    expect(getRoleLabel("admin")).toBe("Quản trị viên");
+    expect(getRoleLabel("operations")).toBe("Vận hành");
+    expect(getRoleLabel("moderator")).toBe("Kiểm duyệt viên");
+    expect(getRoleLabel("member")).toBe("Thành viên");
   });
 });

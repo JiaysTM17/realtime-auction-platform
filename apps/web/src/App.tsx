@@ -2,7 +2,7 @@ import { formatVnd } from "@auction/domain";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { apiFetch, setCsrfToken } from "./api/client";
-import { getAuctionBadgeMeta, StatusBadge } from "./components/StatusBadge";
+import { getAuctionBadgeMeta, getRoleLabel, StatusBadge } from "./components/StatusBadge";
 import { formatCountdown } from "./lib/format";
 import { AuctionDetailPage } from "./pages/AuctionDetailPage";
 import { ModerationPage } from "./pages/ModerationPage";
@@ -292,7 +292,8 @@ function AuctionApp() {
 
         <div className="topbar-user">
           <span>
-            <strong>{session.account.displayName}</strong> · <span className="badge badge-neutral">{role}</span>
+            <strong>{session.account.displayName}</strong> ·{" "}
+            <span className="badge badge-neutral">{getRoleLabel(role)}</span>
           </span>
           <button type="button" className="btn-ghost" onClick={() => void handleLogout()}>
             Đăng xuất
