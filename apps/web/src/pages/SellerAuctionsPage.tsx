@@ -143,18 +143,24 @@ export function SellerAuctionsPage() {
       <form className="card" onSubmit={(e) => void handleCreateDraft(e)}>
         <h3 style={{ marginBottom: 14 }}>Tạo bản nháp phiên mới</h3>
 
-        <label htmlFor="s-title">Tiêu đề (5–120 ký tự)</label>
+        <label htmlFor="s-title">
+          Tiêu đề (5–120 ký tự) · <span className="muted mono">{title.trim().length}/120</span>
+        </label>
         <input
           id="s-title"
+          maxLength={120}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Ví dụ: Đồng hồ cơ cổ Thụy Sĩ 1968..."
         />
 
-        <label htmlFor="s-desc">Mô tả chi tiết (20–5000 ký tự)</label>
+        <label htmlFor="s-desc">
+          Mô tả chi tiết (20–5000 ký tự) · <span className="muted mono">{description.trim().length}/5000</span>
+        </label>
         <textarea
           id="s-desc"
           rows={3}
+          maxLength={5000}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Mô tả tình trạng, xuất xứ, phụ kiện đi kèm..."

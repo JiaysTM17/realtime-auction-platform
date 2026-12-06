@@ -1,6 +1,6 @@
 import { formatVnd } from "@auction/domain";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { Component, type ErrorInfo, type ReactNode, useEffect, useState } from "react";
 import { apiFetch, setCsrfToken } from "./api/client";
 import { getAuctionBadgeMeta, getRoleLabel, StatusBadge } from "./components/StatusBadge";
 import { formatCountdown } from "./lib/format";
@@ -462,10 +462,42 @@ function AuctionApp() {
   );
 }
 
+class AppErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  override state = { hasError: false };
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  override componentDidCatch(error: Error, info: ErrorInfo): void {
+    console.error("UI Render Error:", error, info);
+  }
+
+  override render() {
+    if (this.state.hasError) {
+      return (
+        <main className="auth-shell">
+          <div className="auth-card">
+            <span className="brand-kicker">Aurelia Auction</span>
+            <h1>Đã xảy ra sự cố hiển thị</h1>
+            <p className="muted">Vui lòng tải lại trang để khôi phục phiên làm việc.</p>
+            <button type="button" className="btn-primary" onClick={() => window.location.reload()}>
+              Tải lại trang
+            </button>
+          </div>
+        </main>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuctionApp />
-    </QueryClientProvider>
+    <AppErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <AuctionApp />
+      </QueryClientProvider>
+    </AppErrorBoundary>
   );
 }
