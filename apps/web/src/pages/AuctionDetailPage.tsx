@@ -281,6 +281,8 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
           {(streamStatus === "syncing" ||
             streamStatus === "revoked" ||
             snapshot.displayState === "closing" ||
+            snapshot.displayState === "sold" ||
+            snapshot.displayState === "expired" ||
             (isLeading && snapshot.displayState === "live") ||
             wonOrder ||
             statusMessage ||
@@ -297,6 +299,15 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
                 </p>
               )}
               {snapshot.displayState === "closing" && <p className="muted">Đang chốt kết quả...</p>}
+              {snapshot.displayState === "sold" && !wonOrder && (
+                <p className="muted">
+                  Phiên đấu giá đã kết thúc — Chốt bán ở mức{" "}
+                  <strong className="mono">{formatVnd(snapshot.currentPrice ?? snapshot.startPrice)}</strong>.
+                </p>
+              )}
+              {snapshot.displayState === "expired" && (
+                <p className="muted">Phiên đấu giá đã hết hạn mà chưa có lượt đặt giá hợp lệ.</p>
+              )}
               {isLeading && snapshot.displayState === "live" && (
                 <p className="alert-box alert-success">
                   Bạn đang dẫn đầu với mức {formatVnd(snapshot.currentPrice ?? "0")}

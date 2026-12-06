@@ -636,6 +636,21 @@ select:focus-visible {
   color: var(--ink-muted);
 }
 
+@media (max-width: 600px) {
+  .container {
+    padding: 16px 14px 48px;
+  }
+  .topbar {
+    padding: 14px 16px;
+  }
+  .auth-card {
+    padding: 24px 20px;
+  }
+  .price-value-lg {
+    font-size: 1.55rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .live-dot,
   .skeleton-line {
