@@ -394,8 +394,11 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
           aria-modal="true"
           aria-labelledby="confirm-title"
           className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !submitting) closeModal();
+          }}
           onKeyDown={(e) => {
-            if (e.key === "Escape") closeModal();
+            if (e.key === "Escape" && !submitting) closeModal();
           }}
         >
           <div className="modal-box">

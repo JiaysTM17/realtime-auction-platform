@@ -19,6 +19,8 @@ export function OperationsPage() {
   const [reason, setReason] = useState("");
   const [entityId, setEntityId] = useState("");
   const [audits, setAudits] = useState<AuditRow[]>([]);
+  const [auditSearched, setAuditSearched] = useState(false);
+  const [loadingAudit, setLoadingAudit] = useState(false);
   const [inviteLoginId, setInviteLoginId] = useState("");
   const [inviteDisplayName, setInviteDisplayName] = useState("");
   const [inviteRole, setInviteRole] = useState<"member" | "moderator" | "operations" | "admin">("member");
@@ -58,12 +60,16 @@ export function OperationsPage() {
 
   const handleSearchAudit = async () => {
     setErr(null);
+    setLoadingAudit(true);
     try {
       const q = entityId.trim() ? `?entityId=${encodeURIComponent(entityId.trim())}` : "";
       const res = await apiFetch<{ items: AuditRow[] }>(`/v1/operations/audit${q}`);
       setAudits(res.items);
+      setAuditSearched(true);
     } catch (e) {
       setErr(e instanceof ApiClientError ? e.payload.message : "Không tra cứu được nhật ký Audit.");
+    } finally {
+      setLoadingAudit(false);
     }
   };
 
@@ -256,10 +262,16 @@ export function OperationsPage() {
               style={{ marginBottom: 0 }}
             />
           </div>
-          <button type="button" className="btn-primary" onClick={() => void handleSearchAudit()}>
-            Tra cứu nhật ký
+          <button type="button" className="btn-primary" disabled={loadingAudit} onClick={() => void handleSearchAudit()}>
+            {loadingAudit ? "Đang tra cứu..." : "Tra cứu nhật ký"}
           </button>
         </div>
+
+        {auditSearched && !loadingAudit && audits.length === 0 && (
+          <p className="muted" style={{ marginTop: 14, marginBottom: 0 }}>
+            Không tìm thấy bản ghi Audit nào khớp.
+          </p>
+        )}
 
         {audits.length > 0 && (
           <ul className="bid-feed" style={{ marginTop: 16 }}>
