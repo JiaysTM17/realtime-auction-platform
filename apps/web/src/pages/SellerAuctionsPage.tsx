@@ -298,7 +298,7 @@ export function SellerAuctionsPage() {
               {[
                 { value: "", label: "Tất cả" },
                 { value: "draft", label: "Bản nháp" },
-                { value: "pending_review", label: "Chờ duyệt" },
+                { value: "review", label: "Chờ kiểm duyệt" },
                 { value: "scheduled", label: "Sắp mở" },
                 { value: "live", label: "Đang diễn ra" },
               ].map((chip) => (

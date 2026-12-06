@@ -1,5 +1,7 @@
 export function formatCountdown(endsAtIso: string, nowMs: number): string {
-  const diff = Math.max(0, Math.floor((Date.parse(endsAtIso) - nowMs) / 1000));
+  const endMs = Date.parse(endsAtIso);
+  if (Number.isNaN(endMs)) return "—";
+  const diff = Math.max(0, Math.floor((endMs - nowMs) / 1000));
   if (diff === 0) return "Đã đến giờ đóng";
   const d = Math.floor(diff / 86400);
   const h = Math.floor((diff % 86400) / 3600);

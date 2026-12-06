@@ -51,8 +51,8 @@ export function OrdersPage() {
           <div className="nav-pills" style={{ marginBottom: 16 }}>
             {[
               { value: "", label: "Tất cả" },
-              { value: "pending", label: "Chờ xác nhận" },
-              { value: "completed", label: "Đã hoàn tất" },
+              { value: "new", label: "Chờ xử lý" },
+              { value: "completed", label: "Hoàn tất" },
               { value: "cancelled", label: "Đã hủy" },
             ].map((chip) => (
               <button
