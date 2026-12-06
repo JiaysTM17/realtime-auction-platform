@@ -2,6 +2,7 @@ import { formatVnd } from "@auction/domain";
 import { useEffect, useState } from "react";
 import { ApiClientError, apiFetch } from "../api/client";
 import { getAuctionBadgeMeta, StatusBadge } from "../components/StatusBadge";
+import { formatVnDateTime } from "../lib/format";
 
 interface MyAuction {
   id: string;
@@ -10,6 +11,8 @@ interface MyAuction {
   state: string;
   startPrice: string | null;
   increment: string | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
   version: number;
   returnReason: string | null;
 }
@@ -291,6 +294,12 @@ export function SellerAuctionsPage() {
                 <div className="price-block">
                   <span className="price-label">Giá khởi điểm</span>
                   <span className="price-value">{formatVnd(a.startPrice)}</span>
+                </div>
+              )}
+              {a.startsAt && a.endsAt && (
+                <div className="muted" style={{ fontSize: "0.78rem", lineHeight: 1.5 }}>
+                  <div>Mở: {formatVnDateTime(a.startsAt)}</div>
+                  <div>Đóng: {formatVnDateTime(a.endsAt)}</div>
                 </div>
               )}
               {a.returnReason && (
