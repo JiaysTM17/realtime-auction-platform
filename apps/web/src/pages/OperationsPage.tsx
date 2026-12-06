@@ -33,6 +33,14 @@ export function OperationsPage() {
   const handleResolveOrder = async (action: "complete" | "cancel") => {
     setMsg(null);
     setErr(null);
+    if (!orderId.trim()) {
+      setErr("Vui lòng nhập mã đơn hàng (orderId).");
+      return;
+    }
+    if (reason.trim().length < 5) {
+      setErr("Vui lòng nhập lý do xử lý tối thiểu 5 ký tự.");
+      return;
+    }
     try {
       const res = await apiFetch<{ status: string; version: number }>(`/v1/orders/${orderId.trim()}/resolve`, {
         method: "POST",

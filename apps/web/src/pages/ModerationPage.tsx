@@ -161,6 +161,11 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
                   <div className="muted" style={{ fontSize: "0.78rem", lineHeight: 1.5 }}>
                     <div>Mở: {formatVnDateTime(item.startsAt)}</div>
                     <div>Đóng: {formatVnDateTime(item.endsAt)}</div>
+                    {Date.parse(item.startsAt) <= Date.now() && (
+                      <div style={{ color: "var(--warn)", fontWeight: 600, marginTop: 4 }}>
+                        Giờ mở phiên đã qua — nên trả về để người bán cập nhật lịch.
+                      </div>
+                    )}
                   </div>
                 )}
                 <p style={{ lineHeight: 1.55, margin: 0 }}>{item.description}</p>
