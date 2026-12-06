@@ -12,6 +12,21 @@ interface MyAuction {
   returnReason: string | null;
 }
 
+function sellerStateBadge(state: string) {
+  switch (state) {
+    case "approved":
+      return <span className="badge badge-live">Đã duyệt</span>;
+    case "review":
+      return <span className="badge badge-scheduled">Chờ kiểm duyệt</span>;
+    case "sold":
+      return <span className="badge badge-sold">Đã bán</span>;
+    case "cancelled":
+      return <span className="badge badge-cancelled">Đã hủy</span>;
+    default:
+      return <span className="badge badge-neutral">Bản nháp</span>;
+  }
+}
+
 export function SellerAuctionsPage() {
   const [items, setItems] = useState<MyAuction[]>([]);
   const [title, setTitle] = useState("");
@@ -84,41 +99,141 @@ export function SellerAuctionsPage() {
 
   return (
     <section>
-      <h2>Quản lý tin của tôi (S04)</h2>
+      <div className="section-header">
+        <div>
+          <span className="brand-kicker" style={{ marginBottom: 4 }}>
+            Seller Studio
+          </span>
+          <h2 style={{ marginBottom: 0 }}>Quản lý tin của tôi</h2>
+        </div>
+        <span className="muted">{items.length} phiên đã tạo</span>
+      </div>
+
       <form className="card" onSubmit={(e) => void handleCreateDraft(e)}>
-        <h3>Tạo bản nháp phiên mới</h3>
+        <h3 style={{ marginBottom: 14 }}>Tạo bản nháp phiên mới</h3>
+
         <label htmlFor="s-title">Tiêu đề (5–120 ký tự)</label>
-        <input id="s-title" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <label htmlFor="s-desc">Mô tả (20–5000 ký tự)</label>
-        <input id="s-desc" value={description} onChange={(e) => setDescription(e.target.value)} />
-        <label htmlFor="s-price">Giá mở (VND)</label>
-        <input id="s-price" value={startPrice} onChange={(e) => setStartPrice(e.target.value)} />
-        <label htmlFor="s-inc">Bước giá tối thiểu (VND)</label>
-        <input id="s-inc" value={increment} onChange={(e) => setIncrement(e.target.value)} />
-        <label htmlFor="s-img">Ảnh sản phẩm (JPEG/PNG ≤ 5 MB)</label>
-        <input id="s-img" type="file" accept="image/jpeg,image/png" onChange={(e) => void handleUploadImage(e.target.files?.[0])} />
+        <input
+          id="s-title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Ví dụ: Đồng hồ cơ cổ Thụy Sĩ 1968..."
+        />
+
+        <label htmlFor="s-desc">Mô tả chi tiết (20–5000 ký tự)</label>
+        <textarea
+          id="s-desc"
+          rows={3}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Mô tả tình trạng, xuất xứ, phụ kiện đi kèm..."
+        />
+
+        <div className="form-grid-2">
+          <div>
+            <label htmlFor="s-price">Giá mở (VND)</label>
+            <input
+              id="s-price"
+              className="mono"
+              value={startPrice}
+              onChange={(e) => setStartPrice(e.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="s-inc">Bước giá tối thiểu (VND)</label>
+            <input
+              id="s-inc"
+              className="mono"
+              value={increment}
+              onChange={(e) => setIncrement(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <label htmlFor="s-img">Ảnh sản phẩm (JPEG/PNG ≤ 5 MB, tự động xóa EXIF)</label>
+        <input
+          id="s-img"
+          type="file"
+          accept="image/jpeg,image/png"
+          onChange={(e) => void handleUploadImage(e.target.files?.[0])}
+        />
+
+        {imageIds.length > 0 && (
+          <div className="thumb-strip">
+            {imageIds.map((imgId) => (
+              <div key={imgId} className="thumb-item">
+                <img src={`/v1/images/${imgId}`} alt="Ảnh nháp" />
+              </div>
+            ))}
+          </div>
+        )}
         <p className="muted">Số ảnh đã gắn: {imageIds.length}</p>
-        {message && <p role="status">{message}</p>}
-        {error && <p role="alert">{error}</p>}
-        <button type="submit">Lưu bản nháp</button>
+
+        {message && (
+          <p role="status" className="alert-box alert-success">
+            {message}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="alert-error">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="btn-primary">
+          Lưu bản nháp
+        </button>
       </form>
 
-      <div className="grid">
-        {items.map((a) => (
-          <article key={a.id} className="card">
-            <h3>{a.title ?? "(Chưa có tiêu đề)"}</h3>
-            <p>Trạng thái: <strong>{a.state}</strong> (v{a.version})</p>
-            {a.startPrice && <p>Giá mở: {formatVnd(a.startPrice)}</p>}
-            {a.returnReason && <p role="alert">Lý do bị trả về: {a.returnReason}</p>}
-            {a.state === "draft" && (
-              <button type="button" onClick={() => void handleAction(a.id, "submit", a.version)}>Gửi duyệt</button>
-            )}
-            {a.state === "review" && (
-              <button type="button" onClick={() => void handleAction(a.id, "withdraw", a.version)}>Rút về nháp</button>
-            )}
-          </article>
-        ))}
-      </div>
+      {items.length === 0 ? (
+        <div className="card muted">Bạn chưa tạo phiên đấu giá nào.</div>
+      ) : (
+        <div className="grid">
+          {items.map((a) => (
+            <article key={a.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div className="auction-meta-row">
+                {sellerStateBadge(a.state)}
+                <span className="muted mono" style={{ fontSize: "0.78rem" }}>
+                  v{a.version}
+                </span>
+              </div>
+              <h3 style={{ marginBottom: 0 }}>{a.title ?? "(Chưa có tiêu đề)"}</h3>
+              {a.startPrice && (
+                <div className="price-block">
+                  <span className="price-label">Giá khởi điểm</span>
+                  <span className="price-value">{formatVnd(a.startPrice)}</span>
+                </div>
+              )}
+              {a.returnReason && (
+                <p role="alert" className="alert-error" style={{ margin: 0 }}>
+                  Lý do bị trả về: {a.returnReason}
+                </p>
+              )}
+              <div style={{ marginTop: "auto", paddingTop: 6 }}>
+                {a.state === "draft" && (
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    style={{ width: "100%" }}
+                    onClick={() => void handleAction(a.id, "submit", a.version)}
+                  >
+                    Gửi kiểm duyệt
+                  </button>
+                )}
+                {a.state === "review" && (
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    style={{ width: "100%" }}
+                    onClick={() => void handleAction(a.id, "withdraw", a.version)}
+                  >
+                    Rút về bản nháp
+                  </button>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

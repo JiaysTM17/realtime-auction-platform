@@ -51,29 +51,83 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
 
   return (
     <section>
-      <h2>Hàng chờ kiểm duyệt (S05)</h2>
-      {msg && <p role="status">{msg}</p>}
-      {err && <p role="alert">{err}</p>}
-      <label htmlFor="mod-reason">Lý do trả về (nếu từ chối)</label>
-      <input id="mod-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Nhập lý do chi tiết..." />
+      <div className="section-header">
+        <div>
+          <span className="brand-kicker" style={{ marginBottom: 4 }}>
+            Curator Desk
+          </span>
+          <h2 style={{ marginBottom: 0 }}>Hàng chờ kiểm duyệt</h2>
+        </div>
+        <span className="badge badge-scheduled">{items.length} phiên chờ duyệt</span>
+      </div>
+
+      {msg && (
+        <p role="status" className="alert-box alert-success">
+          {msg}
+        </p>
+      )}
+      {err && (
+        <p role="alert" className="alert-error">
+          {err}
+        </p>
+      )}
+
+      <div className="card">
+        <label htmlFor="mod-reason">Lý do trả về (bắt buộc khi từ chối duyệt)</label>
+        <input
+          id="mod-reason"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="Nhập lý do chi tiết để người bán chỉnh sửa..."
+          style={{ marginBottom: 0 }}
+        />
+      </div>
+
       {items.length === 0 ? (
-        <p className="card">Không có phiên nào đang chờ duyệt.</p>
+        <div className="card muted">Không có phiên nào đang chờ duyệt.</div>
       ) : (
         <div className="grid">
           {items.map((item) => {
             const isOwn = item.sellerId === currentUserId;
             return (
-              <article key={item.id} className="card">
-                <h3>{item.title}</h3>
-                <p>Người bán: {item.sellerName}</p>
-                <p>Giá mở: {formatVnd(item.startPrice)} · Bước: {formatVnd(item.increment)}</p>
-                <p>{item.description}</p>
+              <article key={item.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <div className="auction-meta-row">
+                  <span className="badge badge-scheduled">Chờ duyệt</span>
+                  <span className="muted mono" style={{ fontSize: "0.78rem" }}>
+                    v{item.version}
+                  </span>
+                </div>
+                <h3 style={{ marginBottom: 0 }}>{item.title}</h3>
+                <p className="muted" style={{ margin: 0 }}>
+                  Người bán: <strong>{item.sellerName}</strong>
+                </p>
+                <div className="price-block">
+                  <span className="price-label">Giá mở · Bước giá</span>
+                  <span className="price-value" style={{ fontSize: "1.05rem" }}>
+                    {formatVnd(item.startPrice)} · +{formatVnd(item.increment)}
+                  </span>
+                </div>
+                <p style={{ lineHeight: 1.55, margin: 0 }}>{item.description}</p>
                 {isOwn ? (
-                  <p role="alert">Không thể tự duyệt phiên của chính mình (P01).</p>
+                  <p role="alert" className="alert-error" style={{ marginTop: "auto" }}>
+                    Không thể tự duyệt phiên của chính mình (P01).
+                  </p>
                 ) : (
-                  <div className="modal-actions">
-                    <button type="button" onClick={() => void act(item.id, "return", item.version)}>Trả về</button>
-                    <button type="button" onClick={() => void act(item.id, "approve", item.version)}>Duyệt công bố</button>
+                  <div className="modal-actions" style={{ marginTop: "auto" }}>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={() => void act(item.id, "return", item.version)}
+                    >
+                      Trả về
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => void act(item.id, "approve", item.version)}
+                    >
+                      Duyệt công bố
+                    </button>
                   </div>
                 )}
               </article>
