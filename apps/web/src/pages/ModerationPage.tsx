@@ -24,13 +24,16 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
   const [cancelInternalReason, setCancelInternalReason] = useState("");
   const [cancelPublicReason, setCancelPublicReason] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   const load = () => {
+    setLoading(true);
     void apiFetch<{ items: QueueItem[] }>("/v1/moderation/queue")
       .then((r) => setItems(r.items))
-      .catch(() => setItems([]));
+      .catch(() => setItems([]))
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => {
@@ -40,6 +43,10 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
   const act = async (id: string, action: "approve" | "return", version: number) => {
     setMsg(null);
     setErr(null);
+    if (action === "return" && reason.trim().length < 5) {
+      setErr("Vui lòng nhập lý do trả về tối thiểu 5 ký tự.");
+      return;
+    }
     try {
       await apiFetch(`/v1/auctions/${id}/moderation`, {
         method: "POST",
@@ -119,7 +126,11 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
         />
       </div>
 
-      {items.length === 0 ? (
+      {loading ? (
+        <div className="card muted" role="status">
+          Đang tải hàng chờ kiểm duyệt...
+        </div>
+      ) : items.length === 0 ? (
         <div className="card muted">Không có phiên nào đang chờ duyệt.</div>
       ) : (
         <div className="grid">

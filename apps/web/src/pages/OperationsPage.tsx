@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ApiClientError, apiFetch } from "../api/client";
+import { formatVnDateTime } from "../lib/format";
 
 interface AuditRow {
   id: string;
@@ -25,6 +26,7 @@ export function OperationsPage() {
   const [inviteDisplayName, setInviteDisplayName] = useState("");
   const [inviteRole, setInviteRole] = useState<"member" | "moderator" | "operations" | "admin">("member");
   const [issuedToken, setIssuedToken] = useState<string | null>(null);
+  const [copiedToken, setCopiedToken] = useState(false);
   const [lockAccountId, setLockAccountId] = useState("");
   const [lockReason, setLockReason] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
@@ -227,8 +229,25 @@ export function OperationsPage() {
             Tạo mã mời (72h)
           </button>
           {issuedToken && (
-            <div className="alert-box alert-success" style={{ marginTop: 12, wordBreak: "break-all" }}>
-              Mã kích hoạt: <code className="mono">{issuedToken}</code>
+            <div
+              className="alert-box alert-success"
+              style={{ marginTop: 12, wordBreak: "break-all", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}
+            >
+              <span>
+                Mã kích hoạt: <code className="mono">{issuedToken}</code>
+              </span>
+              <button
+                type="button"
+                className="btn-ghost"
+                style={{ padding: "4px 10px", fontSize: "0.78rem", flexShrink: 0 }}
+                onClick={() => {
+                  void navigator.clipboard?.writeText(issuedToken);
+                  setCopiedToken(true);
+                  setTimeout(() => setCopiedToken(false), 1800);
+                }}
+              >
+                {copiedToken ? "Đã chép" : "Sao chép"}
+              </button>
             </div>
           )}
         </form>
@@ -295,7 +314,7 @@ export function OperationsPage() {
                   corr={a.correlation_id.slice(0, 12)} · {a.reason ?? "—"}
                 </span>
                 <span className="muted" style={{ fontSize: "0.8rem" }}>
-                  {new Date(a.created_at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
+                  {formatVnDateTime(a.created_at)}
                 </span>
               </li>
             ))}
