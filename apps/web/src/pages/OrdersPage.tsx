@@ -7,12 +7,18 @@ import { getOrderBadgeMeta, StatusBadge } from "../components/StatusBadge";
 export function OrdersPage() {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = () => {
+    setLoading(true);
     void apiFetch<{ items: OrderRecord[] }>("/v1/me/orders")
       .then((r) => setOrders(r.items))
       .catch(() => setOrders([]))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    load();
   }, []);
 
   return (
@@ -24,7 +30,12 @@ export function OrdersPage() {
           </span>
           <h2 style={{ marginBottom: 0 }}>Đơn mô phỏng của tôi</h2>
         </div>
-        <span className="muted">{orders.length} đơn hàng</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <span className="muted">{orders.length} đơn hàng</span>
+          <button type="button" className="btn-ghost" onClick={load} style={{ padding: "6px 12px", fontSize: "0.82rem" }}>
+            Làm mới
+          </button>
+        </div>
       </div>
 
       {loading ? (
@@ -64,6 +75,18 @@ export function OrdersPage() {
                   Ghi chú xử lý: {o.resolveReason}
                 </p>
               )}
+              <button
+                type="button"
+                className="btn-ghost"
+                style={{ marginTop: "auto", width: "100%" }}
+                onClick={() => {
+                  void navigator.clipboard?.writeText(o.id);
+                  setCopiedOrderId(o.id);
+                  setTimeout(() => setCopiedOrderId(null), 1800);
+                }}
+              >
+                {copiedOrderId === o.id ? "Đã sao chép mã đơn" : "Sao chép mã đơn"}
+              </button>
             </article>
           ))}
         </div>
