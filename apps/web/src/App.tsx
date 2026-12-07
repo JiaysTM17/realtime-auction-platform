@@ -31,6 +31,7 @@ type Tab = "catalog" | "seller" | "moderation" | "orders" | "operations";
 
 function AuctionApp() {
   const [session, setSession] = useState<SessionInfo | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -94,7 +95,8 @@ function AuctionApp() {
         setCsrfToken(s.csrfToken);
         setSession(s);
       })
-      .catch(() => setSession(null));
+      .catch(() => setSession(null))
+      .finally(() => setCheckingSession(false));
   }, []);
 
   const fetchCatalog = async (cursor?: string | null, overrides?: { q?: string; state?: string }) => {
@@ -173,6 +175,20 @@ function AuctionApp() {
       setSubmittingAuth(false);
     }
   };
+
+  if (checkingSession) {
+    return (
+      <main className="auth-shell">
+        <div className="auth-card" role="status" aria-label="Đang khôi phục phiên làm việc" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <span className="brand-kicker">Aurelia Auction · Pilot</span>
+          <div className="skeleton-line" style={{ width: "68%", height: 26 }} />
+          <div className="skeleton-line" style={{ width: "100%" }} />
+          <div className="skeleton-line" style={{ width: "88%" }} />
+          <div className="skeleton-line" style={{ width: "100%", height: 42, marginTop: 8 }} />
+        </div>
+      </main>
+    );
+  }
 
   if (!session) {
     return (
