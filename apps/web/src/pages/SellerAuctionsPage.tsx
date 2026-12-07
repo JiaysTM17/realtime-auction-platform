@@ -305,8 +305,15 @@ export function SellerAuctionsPage() {
       </form>
 
       {loading ? (
-        <div className="card muted" role="status">
-          Đang tải danh sách tin đấu giá...
+        <div className="grid" role="status" aria-label="Đang tải danh sách tin đấu giá">
+          {[1, 2].map((n) => (
+            <div key={n} className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <div className="skeleton-line" style={{ width: "36%" }} />
+              <div className="skeleton-line" style={{ width: "80%", height: 22 }} />
+              <div className="skeleton-line" style={{ width: "100%", height: 54 }} />
+              <div className="skeleton-line" style={{ width: "70%" }} />
+            </div>
+          ))}
         </div>
       ) : items.length === 0 ? (
         <div className="card muted">Bạn chưa tạo phiên đấu giá nào.</div>
@@ -314,20 +321,21 @@ export function SellerAuctionsPage() {
         <>
           <div className="nav-pills" style={{ marginBottom: 16 }}>
             {[
-              { value: "", label: "Tất cả" },
-              { value: "draft", label: "Bản nháp" },
-              { value: "review", label: "Chờ kiểm duyệt" },
-              { value: "scheduled", label: "Sắp mở" },
-              { value: "live", label: "Đang diễn ra" },
+              { value: "", label: "Tất cả", count: items.length },
+              { value: "draft", label: "Bản nháp", count: items.filter((a) => a.state === "draft").length },
+              { value: "review", label: "Chờ kiểm duyệt", count: items.filter((a) => a.state === "review").length },
+              { value: "scheduled", label: "Sắp mở", count: items.filter((a) => a.state === "scheduled").length },
+              { value: "live", label: "Đang diễn ra", count: items.filter((a) => a.state === "live").length },
             ].map((chip) => (
               <button
                 key={chip.value || "all"}
                 type="button"
+                aria-pressed={stateFilter === chip.value}
                 className={stateFilter === chip.value ? "btn-active" : "btn-ghost"}
                 style={{ padding: "6px 12px", fontSize: "0.82rem" }}
                 onClick={() => setStateFilter(chip.value)}
               >
-                {chip.label}
+                {chip.label} ({chip.count})
               </button>
             ))}
           </div>
