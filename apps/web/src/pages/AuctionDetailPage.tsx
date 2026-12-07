@@ -118,10 +118,12 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
     } catch (err) {
       if (err instanceof ApiClientError) {
         pendingKeyRef.current = null;
+        setModalOpen(false);
         setErrorMessage(err.payload.message);
         if (err.payload.minimum) {
           setAmountInput(err.payload.minimum);
         }
+        requestAnimationFrame(() => bidBtnRef.current?.focus());
       } else {
         // Mất phản hồi mạng: giữ nguyên pendingKeyRef để retry an toàn cùng Idempotency-Key
         setErrorMessage("Mất kết nối mạng. Bấm xác nhận lại để kiểm tra lệnh với cùng mã giao dịch.");
@@ -477,6 +479,11 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
               <span className="price-value">{formatVnd(amountInput.replace(/\D/g, "") || "0")}</span>
             </div>
             <p className="muted">Giờ đóng cố định. Lệnh đến sau giờ đóng sẽ bị từ chối.</p>
+            {errorMessage && (
+              <p role="alert" className="alert-error">
+                {errorMessage}
+              </p>
+            )}
             <div className="modal-actions">
               <button type="button" className="btn-ghost" onClick={closeModal} disabled={submitting}>
                 Hủy
