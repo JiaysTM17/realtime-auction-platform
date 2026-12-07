@@ -32,6 +32,7 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
   useEffect(() => {
     setActiveImageIdx(0);
     setMyLatestBid(null);
+    setWonOrder(null);
     setStatusMessage(null);
     setErrorMessage(null);
   }, [auctionId]);

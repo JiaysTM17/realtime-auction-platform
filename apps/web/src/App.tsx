@@ -39,6 +39,7 @@ function AuctionApp() {
   const [inviteToken, setInviteToken] = useState("");
   const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
   const [submittingAuth, setSubmittingAuth] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const [tab, setTab] = useState<Tab>("catalog");
   const [searchQ, setSearchQ] = useState("");
@@ -146,13 +147,18 @@ function AuctionApp() {
   };
 
   const handleLogout = async () => {
-    await apiFetch("/v1/sessions/current", { method: "DELETE" }).catch(() => undefined);
-    setCsrfToken(null);
-    setSession(null);
-    setSelectedId(null);
-    setTab("catalog");
-    setItems([]);
-    document.title = "Aurelia Auction — Sàn Đấu giá Thời gian thực";
+    setLoggingOut(true);
+    try {
+      await apiFetch("/v1/sessions/current", { method: "DELETE" }).catch(() => undefined);
+      setCsrfToken(null);
+      setSession(null);
+      setSelectedId(null);
+      setTab("catalog");
+      setItems([]);
+      document.title = "Aurelia Auction — Sàn Đấu giá Thời gian thực";
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   const handleAcceptInvite = async (e: React.FormEvent) => {
@@ -366,8 +372,8 @@ function AuctionApp() {
             <strong>{session.account.displayName}</strong> ·{" "}
             <span className="badge badge-neutral">{getRoleLabel(role)}</span>
           </span>
-          <button type="button" className="btn-ghost" onClick={() => void handleLogout()}>
-            Đăng xuất
+          <button type="button" className="btn-ghost" disabled={loggingOut} onClick={() => void handleLogout()}>
+            {loggingOut ? "Đang thoát..." : "Đăng xuất"}
           </button>
         </div>
       </header>
