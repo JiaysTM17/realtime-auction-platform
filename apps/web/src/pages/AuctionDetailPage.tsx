@@ -223,7 +223,7 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
               </div>
             )}
             <p style={{ lineHeight: 1.65 }}>{snapshot.description}</p>
-            {snapshot.imageIds.length > 0 && (
+            {snapshot.imageIds.length > 0 ? (
               <div>
                 <div
                   className="gallery-stage"
@@ -287,6 +287,13 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
                     ))}
                   </div>
                 )}
+              </div>
+            ) : (
+              <div
+                className="auction-thumb"
+                style={{ height: 200, borderRadius: "var(--radius-sm)", border: "1px solid var(--border)", marginTop: 14 }}
+              >
+                Phiên đấu giá tuyển chọn · Chưa có ảnh minh họa
               </div>
             )}
           </header>
