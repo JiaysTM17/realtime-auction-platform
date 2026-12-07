@@ -41,6 +41,7 @@ export function SellerAuctionsPage() {
   const [stateFilter, setStateFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [submittingDraft, setSubmittingDraft] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -73,6 +74,7 @@ export function SellerAuctionsPage() {
     }
     const fd = new FormData();
     fd.append("file", file);
+    setUploadingImage(true);
     try {
       const res = await apiFetch<{ imageId: string }>("/v1/images", { method: "POST", body: fd });
       setImageIds((prev) => [...prev, res.imageId]);
@@ -80,6 +82,7 @@ export function SellerAuctionsPage() {
     } catch (err) {
       setError(err instanceof ApiClientError ? err.payload.message : "Lỗi tải ảnh.");
     } finally {
+      setUploadingImage(false);
       input.value = "";
     }
   };
@@ -283,8 +286,14 @@ export function SellerAuctionsPage() {
           id="s-img"
           type="file"
           accept="image/jpeg,image/png"
+          disabled={uploadingImage}
           onChange={(e) => void handleUploadImage(e.currentTarget)}
         />
+        {uploadingImage && (
+          <p role="status" className="muted" style={{ marginTop: -4, marginBottom: 10 }}>
+            Đang tải ảnh lên và xóa metadata EXIF...
+          </p>
+        )}
 
         {imageIds.length > 0 && (
           <div className="thumb-strip">
@@ -315,8 +324,8 @@ export function SellerAuctionsPage() {
             {error}
           </p>
         )}
-        <button type="submit" className="btn-primary" disabled={submittingDraft}>
-          {submittingDraft ? "Đang lưu..." : "Lưu bản nháp"}
+        <button type="submit" className="btn-primary" disabled={submittingDraft || uploadingImage}>
+          {submittingDraft ? "Đang lưu..." : uploadingImage ? "Đang tải ảnh..." : "Lưu bản nháp"}
         </button>
       </form>
 
