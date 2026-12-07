@@ -448,9 +448,13 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
                   <button
                     key={q.label}
                     type="button"
+                    aria-pressed={amountInput.replace(/\D/g, "") === q.val.toString()}
                     className={amountInput.replace(/\D/g, "") === q.val.toString() ? "btn-active" : "btn-ghost"}
                     disabled={!canBid}
-                    onClick={() => setAmountInput(q.val.toString())}
+                    onClick={() => {
+                      setAmountInput(q.val.toString());
+                      if (errorMessage) setErrorMessage(null);
+                    }}
                   >
                     {q.label} ({formatVnd(q.val)})
                   </button>
@@ -472,7 +476,10 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
                     inputMode="numeric"
                     className="mono"
                     value={amountInput}
-                    onChange={(e) => setAmountInput(e.target.value)}
+                    onChange={(e) => {
+                      setAmountInput(e.target.value);
+                      if (errorMessage) setErrorMessage(null);
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && canOpenConfirm) {
                         e.preventDefault();
