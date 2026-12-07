@@ -193,7 +193,21 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
             <p style={{ lineHeight: 1.65 }}>{snapshot.description}</p>
             {snapshot.imageIds.length > 0 && (
               <div>
-                <div className="gallery-stage">
+                <div
+                  className="gallery-stage"
+                  tabIndex={snapshot.imageIds.length > 1 ? 0 : undefined}
+                  aria-label={snapshot.imageIds.length > 1 ? "Thư viện ảnh sản phẩm, dùng phím mũi tên trái phải để chuyển ảnh" : undefined}
+                  onKeyDown={(e) => {
+                    if (snapshot.imageIds.length <= 1) return;
+                    if (e.key === "ArrowLeft") {
+                      e.preventDefault();
+                      setActiveImageIdx((prev) => (prev - 1 + snapshot.imageIds.length) % snapshot.imageIds.length);
+                    } else if (e.key === "ArrowRight") {
+                      e.preventDefault();
+                      setActiveImageIdx((prev) => (prev + 1) % snapshot.imageIds.length);
+                    }
+                  }}
+                >
                   <img
                     className="gallery-hero"
                     src={`/v1/images/${snapshot.imageIds[activeImageIdx] ?? snapshot.imageIds[0]}`}
@@ -232,6 +246,7 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
                         key={imgId}
                         type="button"
                         aria-label={`Xem ảnh ${idx + 1}`}
+                        aria-pressed={idx === activeImageIdx}
                         className={`gallery-thumb-btn ${idx === activeImageIdx ? "active" : ""}`}
                         onClick={() => setActiveImageIdx(idx)}
                       >
@@ -310,7 +325,12 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
             )}
             <div className="auction-meta-row" style={{ marginBottom: 8 }}>
               <span className="muted">Còn lại</span>
-              <strong className="mono">{formatCountdown(snapshot.endsAt, nowMs)}</strong>
+              <strong
+                className="mono"
+                style={snapshot.displayState === "closing" ? { color: "var(--warn)" } : undefined}
+              >
+                {formatCountdown(snapshot.endsAt, nowMs)}
+              </strong>
             </div>
             {snapshot.displayState === "scheduled" && (
               <p className="muted" style={{ marginBottom: 6 }}>
