@@ -96,6 +96,10 @@ export function SellerAuctionsPage() {
       setError("Mô tả chi tiết phải có ít nhất 20 ký tự.");
       return;
     }
+    if (!/^\d+$/.test(startPrice.trim()) || BigInt(startPrice.trim()) <= 0n || !/^\d+$/.test(increment.trim()) || BigInt(increment.trim()) <= 0n) {
+      setError("Giá mở và bước giá phải là số nguyên dương.");
+      return;
+    }
     const startsAtDate = new Date(startsAtLocal);
     const endsAtDate = new Date(endsAtLocal);
     if (Number.isNaN(startsAtDate.getTime()) || Number.isNaN(endsAtDate.getTime())) {
@@ -118,6 +122,8 @@ export function SellerAuctionsPage() {
       setTitle("");
       setDescription("");
       setImageIds([]);
+      setStartsAtLocal(toLocalInputValue(10));
+      setEndsAtLocal(toLocalInputValue(70));
       load();
     } catch (err) {
       setError(err instanceof ApiClientError ? err.payload.message : "Không tạo được bản nháp.");
@@ -153,6 +159,10 @@ export function SellerAuctionsPage() {
     }
     if (editDescription.trim().length < 20) {
       setError("Mô tả phải có ít nhất 20 ký tự.");
+      return;
+    }
+    if (!/^\d+$/.test(editStartPrice.trim()) || BigInt(editStartPrice.trim()) <= 0n || !/^\d+$/.test(editIncrement.trim()) || BigInt(editIncrement.trim()) <= 0n) {
+      setError("Giá mở và bước giá phải là số nguyên dương.");
       return;
     }
     setBusyId(id);
