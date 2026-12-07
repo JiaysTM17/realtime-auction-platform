@@ -616,11 +616,24 @@ textarea:focus-visible,
 .modal-box {
   background: var(--surface);
   border: 1px solid var(--border);
+  border-top: 3px solid var(--gold);
   padding: 28px;
   border-radius: var(--radius-md);
   max-width: 440px;
   width: 100%;
   box-shadow: var(--shadow-lg);
+  animation: modalIn 0.18s ease-out;
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .modal-actions {
@@ -716,7 +729,8 @@ textarea:focus-visible,
 
 @media (prefers-reduced-motion: reduce) {
   .live-dot,
-  .skeleton-line {
+  .skeleton-line,
+  .modal-box {
     animation: none;
   }
   .auction-card,
