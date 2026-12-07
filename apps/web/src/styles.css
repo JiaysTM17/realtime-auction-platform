@@ -558,7 +558,8 @@ button:disabled {
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
-textarea:focus-visible {
+textarea:focus-visible,
+.gallery-stage:focus-visible {
   outline: 3px solid var(--gold);
   outline-offset: 2px;
 }

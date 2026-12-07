@@ -26,6 +26,7 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [actingId, setActingId] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -76,6 +77,7 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
       setErr("Lý do nội bộ và lý do công khai phải có tối thiểu 5 ký tự.");
       return;
     }
+    setCancelling(true);
     try {
       await apiFetch(`/v1/auctions/${cancelId.trim()}/moderation`, {
         method: "POST",
@@ -92,6 +94,8 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
       setCancelPublicReason("");
     } catch (e) {
       setErr(e instanceof ApiClientError ? e.payload.message : "Không hủy được phiên.");
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -265,8 +269,8 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
             />
           </div>
         </div>
-        <button type="submit" className="btn-danger">
-          Hủy phiên ngay
+        <button type="submit" className="btn-danger" disabled={cancelling}>
+          {cancelling ? "Đang hủy..." : "Hủy phiên ngay"}
         </button>
       </form>
     </section>
