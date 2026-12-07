@@ -29,6 +29,7 @@ export function OperationsPage() {
   const [copiedToken, setCopiedToken] = useState(false);
   const [lockAccountId, setLockAccountId] = useState("");
   const [lockReason, setLockReason] = useState("");
+  const [busyAction, setBusyAction] = useState<"resolve" | "freeze" | "invite" | "lock" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -43,6 +44,7 @@ export function OperationsPage() {
       setErr("Vui lòng nhập lý do xử lý tối thiểu 5 ký tự.");
       return;
     }
+    setBusyAction("resolve");
     try {
       const res = await apiFetch<{ status: string; version: number }>(`/v1/orders/${orderId.trim()}/resolve`, {
         method: "POST",
@@ -51,12 +53,15 @@ export function OperationsPage() {
       setMsg(`Đã cập nhật đơn sang ${res.status} (v${res.version}).`);
     } catch (e) {
       setErr(e instanceof ApiClientError ? e.payload.message : "Lỗi xử lý đơn.");
+    } finally {
+      setBusyAction(null);
     }
   };
 
   const handleToggleFreeze = async (enabled: boolean) => {
     setMsg(null);
     setErr(null);
+    setBusyAction("freeze");
     try {
       await apiFetch(`/v1/operations/flags/bidding_frozen`, {
         method: "POST",
@@ -65,6 +70,8 @@ export function OperationsPage() {
       setMsg(enabled ? "ĐÃ BẬT cờ dừng nhận giá khẩn cấp." : "Đã tắt cờ dừng nhận giá.");
     } catch (e) {
       setErr(e instanceof ApiClientError ? e.payload.message : "Lỗi cập nhật cờ.");
+    } finally {
+      setBusyAction(null);
     }
   };
 
@@ -88,6 +95,7 @@ export function OperationsPage() {
     setMsg(null);
     setErr(null);
     setIssuedToken(null);
+    setBusyAction("invite");
     try {
       const res = await apiFetch<{ accountId: string; inviteToken: string }>("/v1/operations/accounts", {
         method: "POST",
@@ -103,12 +111,23 @@ export function OperationsPage() {
       setInviteDisplayName("");
     } catch (e) {
       setErr(e instanceof ApiClientError ? e.payload.message : "Không tạo được lời mời tài khoản.");
+    } finally {
+      setBusyAction(null);
     }
   };
 
   const handleLockAccount = async () => {
     setMsg(null);
     setErr(null);
+    if (!lockAccountId.trim()) {
+      setErr("Vui lòng nhập mã tài khoản (accountId).");
+      return;
+    }
+    if (lockReason.trim().length < 5) {
+      setErr("Vui lòng nhập lý do khóa tối thiểu 5 ký tự.");
+      return;
+    }
+    setBusyAction("lock");
     try {
       await apiFetch(`/v1/operations/accounts/${lockAccountId.trim()}/lock`, {
         method: "POST",
@@ -119,6 +138,8 @@ export function OperationsPage() {
       setLockReason("");
     } catch (e) {
       setErr(e instanceof ApiClientError ? e.payload.message : "Không khóa được tài khoản.");
+    } finally {
+      setBusyAction(null);
     }
   };
 
@@ -170,10 +191,10 @@ export function OperationsPage() {
             placeholder="Ghi nhận đối soát hoặc lý do hủy..."
           />
           <div className="modal-actions" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
-            <button type="button" className="btn-primary" onClick={() => void handleResolveOrder("complete")}>
-              Hoàn tất đơn
+            <button type="button" className="btn-primary" disabled={busyAction === "resolve"} onClick={() => void handleResolveOrder("complete")}>
+              {busyAction === "resolve" ? "Đang xử lý..." : "Hoàn tất đơn"}
             </button>
-            <button type="button" className="btn-ghost" onClick={() => void handleResolveOrder("cancel")}>
+            <button type="button" className="btn-ghost" disabled={busyAction === "resolve"} onClick={() => void handleResolveOrder("cancel")}>
               Hủy đơn
             </button>
           </div>
@@ -185,10 +206,10 @@ export function OperationsPage() {
             Kích hoạt <code>bidding_frozen</code> để tạm khóa toàn bộ lệnh đặt giá mới trên sàn khi cần đối soát kỹ thuật.
           </p>
           <div className="modal-actions" style={{ justifyContent: "flex-start", flexWrap: "wrap", marginTop: 18 }}>
-            <button type="button" className="btn-danger" onClick={() => void handleToggleFreeze(true)}>
+            <button type="button" className="btn-danger" disabled={busyAction === "freeze"} onClick={() => void handleToggleFreeze(true)}>
               Bật cờ dừng đặt giá
             </button>
-            <button type="button" className="btn-ghost" onClick={() => void handleToggleFreeze(false)}>
+            <button type="button" className="btn-ghost" disabled={busyAction === "freeze"} onClick={() => void handleToggleFreeze(false)}>
               Mở lại đặt giá
             </button>
           </div>
@@ -225,8 +246,8 @@ export function OperationsPage() {
             <option value="operations">operations</option>
             <option value="admin">admin</option>
           </select>
-          <button type="submit" className="btn-primary">
-            Tạo mã mời (72h)
+          <button type="submit" className="btn-primary" disabled={busyAction === "invite"}>
+            {busyAction === "invite" ? "Đang tạo..." : "Tạo mã mời (72h)"}
           </button>
           {issuedToken && (
             <div
@@ -269,8 +290,8 @@ export function OperationsPage() {
             onChange={(e) => setLockReason(e.target.value)}
             placeholder="Vi phạm quy chế hoặc yêu cầu bảo mật..."
           />
-          <button type="button" className="btn-danger" onClick={() => void handleLockAccount()}>
-            Khóa tài khoản & Thu hồi phiên
+          <button type="button" className="btn-danger" disabled={busyAction === "lock"} onClick={() => void handleLockAccount()}>
+            {busyAction === "lock" ? "Đang khóa..." : "Khóa tài khoản & Thu hồi phiên"}
           </button>
         </div>
       </div>
