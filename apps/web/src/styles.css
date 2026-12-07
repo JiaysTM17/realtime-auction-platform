@@ -53,7 +53,8 @@ h3,
 }
 
 .mono,
-.price-value {
+.price-value,
+.price-value-lg {
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
 }

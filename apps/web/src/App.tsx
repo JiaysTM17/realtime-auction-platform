@@ -53,6 +53,15 @@ function AuctionApp() {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
+    const onHashChange = () => {
+      const m = window.location.hash.match(/^#auction=([0-9a-f-]+)$/i);
+      setSelectedId(m?.[1] ?? null);
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  useEffect(() => {
     if (selectedId) {
       window.location.hash = `auction=${selectedId}`;
     } else if (window.location.hash.startsWith("#auction=")) {
@@ -275,6 +284,7 @@ function AuctionApp() {
         <nav aria-label="Điều hướng chính" className="nav-pills">
           <button
             type="button"
+            aria-current={tab === "catalog" ? "page" : undefined}
             className={tab === "catalog" ? "btn-active" : "btn-ghost"}
             onClick={() => setTab("catalog")}
           >
@@ -282,6 +292,7 @@ function AuctionApp() {
           </button>
           <button
             type="button"
+            aria-current={tab === "seller" ? "page" : undefined}
             className={tab === "seller" ? "btn-active" : "btn-ghost"}
             onClick={() => setTab("seller")}
           >
@@ -289,6 +300,7 @@ function AuctionApp() {
           </button>
           <button
             type="button"
+            aria-current={tab === "orders" ? "page" : undefined}
             className={tab === "orders" ? "btn-active" : "btn-ghost"}
             onClick={() => setTab("orders")}
           >
@@ -297,6 +309,7 @@ function AuctionApp() {
           {(role === "moderator" || role === "admin") && (
             <button
               type="button"
+              aria-current={tab === "moderation" ? "page" : undefined}
               className={tab === "moderation" ? "btn-active" : "btn-ghost"}
               onClick={() => setTab("moderation")}
             >
@@ -306,6 +319,7 @@ function AuctionApp() {
           {(role === "operations" || role === "admin") && (
             <button
               type="button"
+              aria-current={tab === "operations" ? "page" : undefined}
               className={tab === "operations" ? "btn-active" : "btn-ghost"}
               onClick={() => setTab("operations")}
             >
