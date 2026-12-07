@@ -261,7 +261,14 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
 
           {/* Vùng 5: Lịch sử giá ẩn danh */}
           <section className="card">
-            <h2>Lịch sử đặt giá ẩn danh</h2>
+            <div className="section-header" style={{ marginBottom: 12 }}>
+              <h2 style={{ marginBottom: 0 }}>Lịch sử đặt giá ẩn danh</h2>
+              {bids.length > 0 && (
+                <span className="muted mono" style={{ fontSize: "0.82rem" }}>
+                  {bids.length} lượt đã tải
+                </span>
+              )}
+            </div>
             {bids.length === 0 ? (
               <p className="muted">Chưa có lượt đặt giá nào. Hãy là người mở giá đầu tiên.</p>
             ) : (
@@ -273,6 +280,11 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
                       {idx === 0 && (
                         <span className="badge badge-live" style={{ marginLeft: 8 }}>
                           Dẫn đầu
+                        </span>
+                      )}
+                      {myLatestBid?.bidId === b.bidId && (
+                        <span className="badge badge-scheduled" style={{ marginLeft: 6 }}>
+                          Của bạn
                         </span>
                       )}
                     </span>
