@@ -476,7 +476,7 @@ function AuctionApp() {
                   <div className="auction-meta-row">
                     <StatusBadge meta={getAuctionBadgeMeta(item.displayState)} />
                     <span className="muted mono" style={{ fontSize: "0.78rem" }}>
-                      {item.displayState === "live"
+                      {item.displayState === "live" || item.displayState === "closing"
                         ? formatCountdown(item.endsAt, nowMs)
                         : new Date(item.endsAt).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
                     </span>
