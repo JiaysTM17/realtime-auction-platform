@@ -198,8 +198,14 @@ export function SellerAuctionsPage() {
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span className="muted">{items.length} phiên đã tạo</span>
-          <button type="button" className="btn-ghost" onClick={load} style={{ padding: "6px 12px", fontSize: "0.82rem" }}>
-            Làm mới
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={loading}
+            onClick={load}
+            style={{ padding: "6px 12px", fontSize: "0.82rem" }}
+          >
+            {loading ? "Đang tải..." : "Làm mới"}
           </button>
         </div>
       </div>

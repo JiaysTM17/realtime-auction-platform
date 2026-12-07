@@ -110,8 +110,14 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span className="badge badge-scheduled">{items.length} phiên chờ duyệt</span>
-          <button type="button" className="btn-ghost" onClick={load} style={{ padding: "6px 12px", fontSize: "0.82rem" }}>
-            Làm mới
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={loading}
+            onClick={load}
+            style={{ padding: "6px 12px", fontSize: "0.82rem" }}
+          >
+            {loading ? "Đang tải..." : "Làm mới"}
           </button>
         </div>
       </div>
