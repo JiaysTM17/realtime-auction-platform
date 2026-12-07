@@ -404,6 +404,7 @@ function AuctionApp() {
                 <button
                   key={chip.value || "all"}
                   type="button"
+                  aria-pressed={stateFilter === chip.value}
                   className={stateFilter === chip.value ? "btn-active" : "btn-ghost"}
                   style={{ padding: "6px 12px", fontSize: "0.82rem" }}
                   onClick={() => setStateFilter(chip.value)}
@@ -412,12 +413,23 @@ function AuctionApp() {
                 </button>
               ))}
             </div>
-            {!loadingCatalog && items.length > 0 && (
-              <span className="muted" style={{ fontSize: "0.82rem" }}>
-                Đang hiển thị <strong className="mono">{items.length}</strong> phiên đấu giá
-                {(searchQ.trim() || stateFilter) && " (đã lọc)"}
-              </span>
-            )}
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              {!loadingCatalog && items.length > 0 && (
+                <span className="muted" style={{ fontSize: "0.82rem" }}>
+                  Đang hiển thị <strong className="mono">{items.length}</strong> phiên đấu giá
+                  {(searchQ.trim() || stateFilter) && " (đã lọc)"}
+                </span>
+              )}
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={loadingCatalog}
+                onClick={() => void fetchCatalog(null)}
+                style={{ padding: "6px 12px", fontSize: "0.82rem" }}
+              >
+                {loadingCatalog ? "Đang tải..." : "Làm mới"}
+              </button>
+            </div>
           </div>
 
           {loadingCatalog && items.length === 0 && (
