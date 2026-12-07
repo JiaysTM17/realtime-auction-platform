@@ -42,6 +42,14 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
   }, []);
 
   useEffect(() => {
+    if (!snapshot?.title) return;
+    document.title = `${snapshot.title} — Aurelia Auction`;
+    return () => {
+      document.title = "Aurelia Auction — Sàn Đấu giá Thời gian thực";
+    };
+  }, [snapshot?.title]);
+
+  useEffect(() => {
     if (snapshot?.state === "sold") {
       void apiFetch<{ items: OrderRecord[] }>(`/v1/me/orders?auctionId=${auctionId}`)
         .then((res) => {
@@ -368,14 +376,16 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
                 {formatCountdown(snapshot.endsAt, nowMs)}
               </strong>
             </div>
-            {snapshot.displayState === "scheduled" && (
-              <p className="muted" style={{ marginBottom: 6 }}>
-                Mở lúc: {formatVnDateTime(snapshot.startsAt)} (Giờ VN)
+            <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10, marginTop: 10 }}>
+              {snapshot.displayState === "scheduled" && (
+                <p className="muted" style={{ marginTop: 0, marginBottom: 6 }}>
+                  Mở lúc: {formatVnDateTime(snapshot.startsAt)} (Giờ VN)
+                </p>
+              )}
+              <p className="muted" style={{ marginTop: 0, marginBottom: 0 }}>
+                Đóng lúc: {formatVnDateTime(snapshot.endsAt)} (Giờ VN)
               </p>
-            )}
-            <p className="muted" style={{ marginBottom: 0 }}>
-              Đóng lúc: {formatVnDateTime(snapshot.endsAt)} (Giờ VN)
-            </p>
+            </div>
           </section>
 
           {/* Vùng 4: Phản hồi trạng thái (ARIA Live) */}
