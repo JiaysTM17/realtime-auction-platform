@@ -2,6 +2,7 @@ import type { OrderRecord, PlaceBidResponse } from "@auction/contracts";
 import { formatVnd } from "@auction/domain";
 import { useEffect, useRef, useState } from "react";
 import { ApiClientError, apiFetch } from "../api/client";
+import { getAuctionBadgeMeta, StatusBadge } from "../components/StatusBadge";
 import { useAuctionStream } from "../hooks/useAuctionStream";
 import { formatCountdown, formatVnDateTime, formatVnTime } from "../lib/format";
 
@@ -136,9 +137,21 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
         <button type="button" className="btn-ghost" onClick={onBack}>
           ← Quay lại danh mục
         </button>
-        <span className={streamStatus === "connected" ? "badge badge-live" : "badge badge-closing"}>
+        <span
+          className={
+            streamStatus === "connected"
+              ? "badge badge-live"
+              : streamStatus === "revoked"
+                ? "badge badge-cancelled"
+                : "badge badge-closing"
+          }
+        >
           {streamStatus === "connected" && <span className="live-dot" aria-hidden="true" />}
-          {streamStatus === "connected" ? "Kết nối trực tiếp (SSE)" : "Đang đồng bộ lại dữ liệu..."}
+          {streamStatus === "connected"
+            ? "Kết nối trực tiếp (SSE)"
+            : streamStatus === "revoked"
+              ? "Phiên kết nối đã hết hạn"
+              : "Đang đồng bộ lại dữ liệu..."}
         </span>
       </div>
 
@@ -146,10 +159,13 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
         <div>
           {/* Vùng 1: Đầu trang & Ảnh */}
           <header className="card">
-            <div className="auction-meta-row" style={{ marginBottom: 8 }}>
-              <span className="brand-kicker" style={{ marginBottom: 0 }}>
-                Phiên #{snapshot.id.slice(0, 8)}
-              </span>
+            <div className="auction-meta-row" style={{ marginBottom: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                <span className="brand-kicker" style={{ marginBottom: 0 }}>
+                  Phiên #{snapshot.id.slice(0, 8)}
+                </span>
+                <StatusBadge meta={getAuctionBadgeMeta(snapshot.displayState)} />
+              </div>
               <button
                 type="button"
                 className="btn-ghost"
