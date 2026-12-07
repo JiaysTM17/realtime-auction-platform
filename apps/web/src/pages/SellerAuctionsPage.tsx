@@ -41,6 +41,7 @@ export function SellerAuctionsPage() {
   const [stateFilter, setStateFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [submittingDraft, setSubmittingDraft] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -128,6 +129,7 @@ export function SellerAuctionsPage() {
   const handleAction = async (id: string, action: "submit" | "withdraw", version: number) => {
     setError(null);
     setMessage(null);
+    setBusyId(id);
     try {
       await apiFetch(`/v1/auctions/${id}/${action}`, {
         method: "POST",
@@ -137,6 +139,8 @@ export function SellerAuctionsPage() {
       load();
     } catch (err) {
       setError(err instanceof ApiClientError ? err.payload.message : "Thao tác thất bại.");
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -151,6 +155,7 @@ export function SellerAuctionsPage() {
       setError("Mô tả phải có ít nhất 20 ký tự.");
       return;
     }
+    setBusyId(id);
     try {
       await apiFetch(`/v1/auctions/${id}`, {
         method: "PATCH",
@@ -167,6 +172,8 @@ export function SellerAuctionsPage() {
       load();
     } catch (err) {
       setError(err instanceof ApiClientError ? err.payload.message : "Không cập nhật được bản nháp.");
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -347,6 +354,11 @@ export function SellerAuctionsPage() {
                 </span>
               </div>
               <h3 style={{ marginBottom: 0 }}>{a.title ?? "(Chưa có tiêu đề)"}</h3>
+              {a.description && editingId !== a.id && (
+                <p className="muted line-clamp-2" style={{ margin: 0, lineHeight: 1.5 }}>
+                  {a.description}
+                </p>
+              )}
               {a.startPrice && (
                 <div className="price-block">
                   <span className="price-label">Giá khởi điểm</span>
@@ -407,10 +419,16 @@ export function SellerAuctionsPage() {
                       style={{ marginBottom: 8 }}
                     />
                     <div style={{ display: "flex", gap: 8 }}>
-                      <button type="button" className="btn-primary" style={{ flex: 1 }} onClick={() => void handleSaveEdit(a.id)}>
-                        Lưu sửa
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        style={{ flex: 1 }}
+                        disabled={busyId === a.id}
+                        onClick={() => void handleSaveEdit(a.id)}
+                      >
+                        {busyId === a.id ? "Đang lưu..." : "Lưu sửa"}
                       </button>
-                      <button type="button" className="btn-ghost" onClick={() => setEditingId(null)}>
+                      <button type="button" className="btn-ghost" disabled={busyId === a.id} onClick={() => setEditingId(null)}>
                         Hủy
                       </button>
                     </div>
@@ -422,6 +440,7 @@ export function SellerAuctionsPage() {
                       type="button"
                       className="btn-ghost"
                       style={{ width: "100%" }}
+                      disabled={busyId === a.id}
                       onClick={() => {
                         setEditingId(a.id);
                         setEditTitle(a.title ?? "");
@@ -437,9 +456,10 @@ export function SellerAuctionsPage() {
                       type="button"
                       className="btn-primary"
                       style={{ width: "100%" }}
+                      disabled={busyId === a.id}
                       onClick={() => void handleAction(a.id, "submit", a.version)}
                     >
-                      Gửi kiểm duyệt
+                      {busyId === a.id ? "Đang gửi..." : "Gửi kiểm duyệt"}
                     </button>
                   </>
                 )}
@@ -448,9 +468,10 @@ export function SellerAuctionsPage() {
                     type="button"
                     className="btn-ghost"
                     style={{ width: "100%" }}
+                    disabled={busyId === a.id}
                     onClick={() => void handleAction(a.id, "withdraw", a.version)}
                   >
-                    Rút về bản nháp
+                    {busyId === a.id ? "Đang xử lý..." : "Rút về bản nháp"}
                   </button>
                 )}
               </div>
