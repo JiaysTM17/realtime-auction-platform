@@ -41,8 +41,15 @@ export function OrdersPage() {
       </div>
 
       {loading ? (
-        <div className="card muted" role="status">
-          Đang tải danh sách đơn hàng...
+        <div className="grid" role="status" aria-label="Đang tải danh sách đơn hàng">
+          {[1, 2].map((n) => (
+            <div key={n} className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <div className="skeleton-line" style={{ width: "38%" }} />
+              <div className="skeleton-line" style={{ width: "60%", height: 22 }} />
+              <div className="skeleton-line" style={{ width: "100%", height: 54 }} />
+              <div className="skeleton-line" style={{ width: "80%" }} />
+            </div>
+          ))}
         </div>
       ) : orders.length === 0 ? (
         <div className="card muted">Bạn chưa có đơn hàng nào từ các phiên đấu giá đã chốt.</div>
@@ -50,19 +57,20 @@ export function OrdersPage() {
         <>
           <div className="nav-pills" style={{ marginBottom: 16 }}>
             {[
-              { value: "", label: "Tất cả" },
-              { value: "new", label: "Chờ xử lý" },
-              { value: "completed", label: "Hoàn tất" },
-              { value: "cancelled", label: "Đã hủy" },
+              { value: "", label: "Tất cả", count: orders.length },
+              { value: "new", label: "Chờ xử lý", count: orders.filter((o) => o.status === "new").length },
+              { value: "completed", label: "Hoàn tất", count: orders.filter((o) => o.status === "completed").length },
+              { value: "cancelled", label: "Đã hủy", count: orders.filter((o) => o.status === "cancelled").length },
             ].map((chip) => (
               <button
                 key={chip.value || "all"}
                 type="button"
+                aria-pressed={statusFilter === chip.value}
                 className={statusFilter === chip.value ? "btn-active" : "btn-ghost"}
                 style={{ padding: "6px 12px", fontSize: "0.82rem" }}
                 onClick={() => setStatusFilter(chip.value)}
               >
-                {chip.label}
+                {chip.label} ({chip.count})
               </button>
             ))}
           </div>

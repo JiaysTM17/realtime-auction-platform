@@ -139,8 +139,15 @@ export function ModerationPage({ currentUserId }: { currentUserId: string }) {
       </div>
 
       {loading ? (
-        <div className="card muted" role="status">
-          Đang tải hàng chờ kiểm duyệt...
+        <div className="grid" role="status" aria-label="Đang tải hàng chờ kiểm duyệt">
+          {[1, 2].map((n) => (
+            <div key={n} className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <div className="skeleton-line" style={{ width: "36%" }} />
+              <div className="skeleton-line" style={{ width: "75%", height: 22 }} />
+              <div className="skeleton-line" style={{ width: "100%", height: 54 }} />
+              <div className="skeleton-line" style={{ width: "85%" }} />
+            </div>
+          ))}
         </div>
       ) : items.length === 0 ? (
         <div className="card muted">Không có phiên nào đang chờ duyệt.</div>
