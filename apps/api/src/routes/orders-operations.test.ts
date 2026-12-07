@@ -149,4 +149,53 @@ describe("@auction/api — Orders & Operations Routes", () => {
     expect(res.statusCode).toBe(409);
     expect(res.json().error.code).toBe("VERSION_CONFLICT");
   });
+
+  it("enforces RBAC and returns flag status in GET /v1/operations/flags/bidding_frozen", async () => {
+    currentRole = "member";
+    const app = await buildApp();
+    const forbidden = await app.inject({ method: "GET", url: "/v1/operations/flags/bidding_frozen" });
+    expect(forbidden.statusCode).toBe(403);
+
+    currentRole = "operations";
+    poolQueryMock.mockResolvedValueOnce({
+      rows: [{ flag_key: "bidding_frozen", enabled: true, reason: "Maintenance", updated_at: new Date("2026-12-07T00:00:00Z") }],
+    });
+    const ok = await app.inject({ method: "GET", url: "/v1/operations/flags/bidding_frozen" });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual({
+      flagKey: "bidding_frozen",
+      enabled: true,
+      reason: "Maintenance",
+      updatedAt: "2026-12-07T00:00:00.000Z",
+    });
+  });
+
+  it("validates status filter and lists orders in GET /v1/operations/orders", async () => {
+    currentRole = "operations";
+    const app = await buildApp();
+    const bad = await app.inject({ method: "GET", url: "/v1/operations/orders?status=invalid" });
+    expect(bad.statusCode).toBe(422);
+
+    poolQueryMock.mockResolvedValueOnce({
+      rows: [
+        {
+          id: "00000000-0000-0000-0000-000000000051",
+          auction_id: "00000000-0000-0000-0000-000000000001",
+          winning_bid_id: "00000000-0000-0000-0000-000000000002",
+          buyer_id: "00000000-0000-0000-0000-000000000022",
+          seller_id: "00000000-0000-0000-0000-000000000033",
+          final_amount: "750000",
+          status: "new",
+          resolve_reason: null,
+          version: 1,
+          created_at: new Date("2026-12-07T01:00:00Z"),
+          updated_at: new Date("2026-12-07T01:00:00Z"),
+        },
+      ],
+    });
+    const ok = await app.inject({ method: "GET", url: "/v1/operations/orders?status=new" });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().items).toHaveLength(1);
+    expect(ok.json().items[0].finalAmount).toBe("750000");
+  });
 });

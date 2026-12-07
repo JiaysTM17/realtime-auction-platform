@@ -23,7 +23,81 @@ const FlagBody = z.object({
 
 const UuidSchema = z.string().uuid();
 
+const OrderStatusFilterSchema = z.enum(["new", "completed", "cancelled"]);
+
 export async function operationRoutes(app: FastifyInstance): Promise<void> {
+  app.get(
+    "/v1/operations/orders",
+    { preHandler: [requireAuth, requireRole("operations", "admin")] },
+    async (req, reply) => {
+      const query = req.query as { status?: string };
+      if (query.status !== undefined && query.status !== "" && !OrderStatusFilterSchema.safeParse(query.status).success) {
+        return sendError(req, reply, 422, "INVALID_INPUT", "Trạng thái đơn hàng không hợp lệ.");
+      }
+      const statusFilter = query.status && query.status !== "" ? query.status : null;
+      const res = await pool.query<{
+        id: string;
+        auction_id: string;
+        winning_bid_id: string;
+        buyer_id: string;
+        seller_id: string;
+        final_amount: string;
+        status: "new" | "completed" | "cancelled";
+        resolve_reason: string | null;
+        version: number;
+        created_at: Date;
+        updated_at: Date;
+      }>(
+        `SELECT id, auction_id, winning_bid_id, buyer_id, seller_id,
+                final_amount::text, status, resolve_reason, version, created_at, updated_at
+         FROM trade_order
+         WHERE ($1::text IS NULL OR status = $1)
+         ORDER BY created_at DESC, id DESC
+         LIMIT 50`,
+        [statusFilter],
+      );
+      return reply.status(200).send({
+        items: res.rows.map((r) => ({
+          id: r.id,
+          auctionId: r.auction_id,
+          winningBidId: r.winning_bid_id,
+          buyerId: r.buyer_id,
+          sellerId: r.seller_id,
+          finalAmount: r.final_amount,
+          status: r.status,
+          resolveReason: r.resolve_reason,
+          version: r.version,
+          createdAt: r.created_at.toISOString(),
+          updatedAt: r.updated_at.toISOString(),
+        })),
+      });
+    },
+  );
+
+  app.get(
+    "/v1/operations/flags/:key",
+    { preHandler: [requireAuth, requireRole("operations", "admin")] },
+    async (req, reply) => {
+      const { key } = req.params as { key: string };
+      if (key !== "bidding_frozen") {
+        return sendError(req, reply, 404, "NOT_FOUND", "Không tìm thấy cờ hệ thống.");
+      }
+      const res = await pool.query<{
+        flag_key: string;
+        enabled: boolean;
+        reason: string | null;
+        updated_at: Date | null;
+      }>(`SELECT flag_key, enabled, reason, updated_at FROM system_flag WHERE flag_key = $1`, [key]);
+      const row = res.rows[0];
+      return reply.status(200).send({
+        flagKey: key,
+        enabled: row?.enabled ?? false,
+        reason: row?.reason ?? null,
+        updatedAt: row?.updated_at ? row.updated_at.toISOString() : null,
+      });
+    },
+  );
+
   app.get(
     "/v1/operations/audit",
     { preHandler: [requireAuth, requireRole("operations", "admin")] },

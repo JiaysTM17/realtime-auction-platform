@@ -1,5 +1,8 @@
-import { useState } from "react";
+import type { OrderRecord } from "@auction/contracts";
+import { formatVnd } from "@auction/domain";
+import { useEffect, useState } from "react";
 import { ApiClientError, apiFetch } from "../api/client";
+import { getOrderBadgeMeta, StatusBadge } from "../components/StatusBadge";
 import { formatVnDateTime } from "../lib/format";
 
 interface AuditRow {
@@ -29,9 +32,27 @@ export function OperationsPage() {
   const [copiedToken, setCopiedToken] = useState(false);
   const [lockAccountId, setLockAccountId] = useState("");
   const [lockReason, setLockReason] = useState("");
+  const [biddingFrozen, setBiddingFrozen] = useState<boolean | null>(null);
+  const [recentOrders, setRecentOrders] = useState<OrderRecord[]>([]);
+  const [loadingOrders, setLoadingOrders] = useState(true);
   const [busyAction, setBusyAction] = useState<"resolve" | "freeze" | "invite" | "lock" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+
+  const loadConsoleState = () => {
+    setLoadingOrders(true);
+    void apiFetch<{ enabled: boolean }>("/v1/operations/flags/bidding_frozen")
+      .then((f) => setBiddingFrozen(f.enabled))
+      .catch(() => setBiddingFrozen(null));
+    void apiFetch<{ items: OrderRecord[] }>("/v1/operations/orders")
+      .then((r) => setRecentOrders(r.items))
+      .catch(() => setRecentOrders([]))
+      .finally(() => setLoadingOrders(false));
+  };
+
+  useEffect(() => {
+    loadConsoleState();
+  }, []);
 
   const handleResolveOrder = async (action: "complete" | "cancel") => {
     setMsg(null);
@@ -51,6 +72,8 @@ export function OperationsPage() {
         body: JSON.stringify({ action, reason, expectedVersion: Number(expectedVersion) }),
       });
       setMsg(`Đã cập nhật đơn sang ${res.status} (v${res.version}).`);
+      setExpectedVersion(String(res.version));
+      loadConsoleState();
     } catch (e) {
       setErr(e instanceof ApiClientError ? e.payload.message : "Lỗi xử lý đơn.");
     } finally {
@@ -68,6 +91,7 @@ export function OperationsPage() {
         body: JSON.stringify({ enabled, reason: reason || "Thao tác vận hành khẩn cấp" }),
       });
       setMsg(enabled ? "ĐÃ BẬT cờ dừng nhận giá khẩn cấp." : "Đã tắt cờ dừng nhận giá.");
+      setBiddingFrozen(enabled);
     } catch (e) {
       setErr(e instanceof ApiClientError ? e.payload.message : "Lỗi cập nhật cờ.");
     } finally {
@@ -201,7 +225,14 @@ export function OperationsPage() {
         </div>
 
         <div className="card">
-          <h3>Công tắc khẩn cấp hệ thống</h3>
+          <div className="auction-meta-row" style={{ marginBottom: 10 }}>
+            <h3 style={{ marginBottom: 0 }}>Công tắc khẩn cấp hệ thống</h3>
+            {biddingFrozen !== null && (
+              <span className={biddingFrozen ? "badge badge-cancelled" : "badge badge-live"}>
+                {biddingFrozen ? "Đang khóa đặt giá" : "Hoạt động bình thường"}
+              </span>
+            )}
+          </div>
           <p className="muted" style={{ lineHeight: 1.6 }}>
             Kích hoạt <code>bidding_frozen</code> để tạm khóa toàn bộ lệnh đặt giá mới trên sàn khi cần đối soát kỹ thuật.
           </p>
@@ -214,6 +245,56 @@ export function OperationsPage() {
             </button>
           </div>
         </div>
+      </div>
+
+      <div className="card">
+        <div className="section-header" style={{ marginBottom: 12 }}>
+          <h3 style={{ marginBottom: 0 }}>Danh sách đơn hàng gần đây</h3>
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={loadingOrders}
+            onClick={loadConsoleState}
+            style={{ padding: "6px 12px", fontSize: "0.82rem" }}
+          >
+            {loadingOrders ? "Đang tải..." : "Làm mới"}
+          </button>
+        </div>
+        {loadingOrders ? (
+          <div className="skeleton-line" style={{ width: "100%", height: 42 }} />
+        ) : recentOrders.length === 0 ? (
+          <p className="muted" style={{ margin: 0 }}>
+            Chưa có đơn hàng nào được tạo từ phiên đấu giá.
+          </p>
+        ) : (
+          <ul className="bid-feed">
+            {recentOrders.slice(0, 10).map((o) => (
+              <li key={o.id} style={{ flexWrap: "wrap", gap: 8 }}>
+                <span>
+                  <StatusBadge meta={getOrderBadgeMeta(o.status)} />{" "}
+                  <code className="mono" style={{ marginLeft: 6 }}>
+                    #{o.id.slice(0, 8)}
+                  </code>{" "}
+                  · <strong className="mono">{formatVnd(o.finalAmount)}</strong>
+                </span>
+                <span className="muted mono" style={{ fontSize: "0.78rem" }}>
+                  v{o.version} · {formatVnDateTime(o.createdAt)}
+                </span>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  style={{ padding: "4px 10px", fontSize: "0.78rem" }}
+                  onClick={() => {
+                    setOrderId(o.id);
+                    setExpectedVersion(String(o.version));
+                  }}
+                >
+                  Chọn xử lý
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <div className="form-grid-2">
