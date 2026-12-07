@@ -61,14 +61,38 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
   if (!snapshot) {
     return (
       <main className="container">
-        <button type="button" className="btn-ghost" onClick={onBack}>
-          ← Quay lại danh mục
-        </button>
-        <div className="card" style={{ marginTop: 16 }}>
-          <p role="status" className="muted" style={{ margin: 0 }}>
-            Đang tải thông tin phòng đấu giá...
-          </p>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
+          <button type="button" className="btn-ghost" onClick={onBack}>
+            ← Quay lại danh mục
+          </button>
+          <span className={streamStatus === "revoked" ? "badge badge-cancelled" : "badge badge-closing"}>
+            {streamStatus === "revoked" ? "Phiên kết nối đã hết hạn" : "Đang kết nối phòng đấu giá..."}
+          </span>
         </div>
+        {streamStatus === "revoked" ? (
+          <div role="alert" className="card alert-error">
+            Phiên kết nối đã bị thu hồi hoặc hết hạn. Vui lòng quay lại danh mục và đăng nhập lại.
+          </div>
+        ) : (
+          <div className="auction-layout" role="status" aria-label="Đang tải thông tin phòng đấu giá">
+            <div>
+              <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <div className="skeleton-line" style={{ width: "30%" }} />
+                <div className="skeleton-line" style={{ width: "75%", height: 28 }} />
+                <div className="skeleton-line" style={{ width: "50%" }} />
+                <div className="skeleton-line" style={{ width: "100%", height: 260, borderRadius: 10 }} />
+              </div>
+            </div>
+            <div className="sticky-console">
+              <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <div className="skeleton-line" style={{ width: "45%" }} />
+                <div className="skeleton-line" style={{ width: "70%", height: 34 }} />
+                <div className="skeleton-line" style={{ width: "100%" }} />
+                <div className="skeleton-line" style={{ width: "100%", height: 42 }} />
+              </div>
+            </div>
+          </div>
+        )}
       </main>
     );
   }
