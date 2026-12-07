@@ -1,7 +1,7 @@
 import { formatVnd } from "@auction/domain";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Component, type ErrorInfo, type ReactNode, useEffect, useState } from "react";
-import { apiFetch, setCsrfToken } from "./api/client";
+import { ApiClientError, apiFetch, setCsrfToken } from "./api/client";
 import { getAuctionBadgeMeta, getRoleLabel, StatusBadge } from "./components/StatusBadge";
 import { formatCountdown } from "./lib/format";
 import { AuctionDetailPage } from "./pages/AuctionDetailPage";
@@ -34,6 +34,7 @@ function AuctionApp() {
   const [checkingSession, setCheckingSession] = useState(true);
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [inviteMode, setInviteMode] = useState(false);
   const [inviteToken, setInviteToken] = useState("");
@@ -139,8 +140,14 @@ function AuctionApp() {
       });
       setCsrfToken(s.csrfToken);
       setSession(s);
-    } catch {
-      setLoginError("Tài khoản hoặc mật khẩu không đúng.");
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        setLoginError("Tài khoản hoặc mật khẩu không đúng.");
+      } else if (err instanceof ApiClientError && err.status < 500) {
+        setLoginError(err.payload.message);
+      } else {
+        setLoginError("Không thể kết nối tới máy chủ API (cổng 3000). Vui lòng kiểm tra backend.");
+      }
     } finally {
       setSubmittingAuth(false);
     }
@@ -248,18 +255,30 @@ function AuctionApp() {
                 required
               />
               <label htmlFor="login-pw">Mật khẩu</label>
-              <input
-                id="login-pw"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (loginError) setLoginError(null);
-                }}
-                placeholder="••••••••••••"
-                required
-              />
+              <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6, marginBottom: 12 }}>
+                <input
+                  id="login-pw"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (loginError) setLoginError(null);
+                  }}
+                  placeholder="••••••••••••"
+                  required
+                  style={{ margin: 0, flex: 1 }}
+                />
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                  onClick={() => setShowPassword((v) => !v)}
+                  style={{ padding: "10px 12px", fontSize: "0.82rem", flexShrink: 0 }}
+                >
+                  {showPassword ? "Ẩn" : "Hiện"}
+                </button>
+              </div>
             </>
           )}
 
