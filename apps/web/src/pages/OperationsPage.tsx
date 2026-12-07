@@ -297,7 +297,14 @@ export function OperationsPage() {
       </div>
 
       <div className="card">
-        <h3>Tra soát nhật ký Audit</h3>
+        <div className="section-header" style={{ marginBottom: 12 }}>
+          <h3 style={{ marginBottom: 0 }}>Tra soát nhật ký Audit</h3>
+          {audits.length > 0 && (
+            <span className="muted mono" style={{ fontSize: "0.82rem" }}>
+              {audits.length} bản ghi
+            </span>
+          )}
+        </div>
         <div className="filter-bar" style={{ gridTemplateColumns: "1fr auto" }}>
           <div>
             <label htmlFor="op-ent">Lọc theo entityId (tùy chọn UUID)</label>
@@ -306,6 +313,11 @@ export function OperationsPage() {
               className="mono"
               value={entityId}
               onChange={(e) => setEntityId(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !loadingAudit) {
+                  void handleSearchAudit();
+                }
+              }}
               placeholder="Để trống để xem 100 bản ghi gần nhất..."
               style={{ marginBottom: 0 }}
             />
