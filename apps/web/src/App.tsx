@@ -147,6 +147,10 @@ function AuctionApp() {
     await apiFetch("/v1/sessions/current", { method: "DELETE" }).catch(() => undefined);
     setCsrfToken(null);
     setSession(null);
+    setSelectedId(null);
+    setTab("catalog");
+    setItems([]);
+    document.title = "Aurelia Auction — Sàn Đấu giá Thời gian thực";
   };
 
   const handleAcceptInvite = async (e: React.FormEvent) => {
