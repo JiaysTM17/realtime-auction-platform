@@ -64,10 +64,23 @@ function AuctionApp() {
   useEffect(() => {
     if (selectedId) {
       window.location.hash = `auction=${selectedId}`;
+      window.scrollTo({ top: 0 });
     } else if (window.location.hash.startsWith("#auction=")) {
       history.replaceState(null, "", window.location.pathname + window.location.search);
     }
   }, [selectedId]);
+
+  useEffect(() => {
+    if (!session || selectedId) return;
+    const labels: Record<Tab, string> = {
+      catalog: "Danh mục",
+      seller: "Tin của tôi",
+      orders: "Đơn của tôi",
+      moderation: "Kiểm duyệt",
+      operations: "Vận hành",
+    };
+    document.title = `${labels[tab]} — Aurelia Auction`;
+  }, [session, tab, selectedId]);
 
   useEffect(() => {
     if (tab !== "catalog" || selectedId) return;
