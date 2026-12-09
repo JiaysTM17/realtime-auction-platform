@@ -174,9 +174,27 @@ export function OperationsPage() {
           <span className="brand-kicker" style={{ marginBottom: 4 }}>
             Operations & Audit Console
           </span>
-          <h2 style={{ marginBottom: 0 }}>Bảng điều khiển Vận hành & Tra soát</h2>
+          <h2 style={{ marginBottom: 0 }}>Bảng điều khiển Vận hành &amp; Tra soát</h2>
         </div>
       </div>
+
+      {biddingFrozen !== null && (
+        <div className={`ops-status-banner ${biddingFrozen ? "frozen" : "normal"}`} role="status">
+          <div>
+            <strong>
+              {biddingFrozen
+                ? "CẢNH BÁO: Hệ thống đang KHÓA nhận giá khẩn cấp (bidding_frozen = true)"
+                : "Trạng thái sàn: Đang mở nhận giá bình thường"}
+            </strong>
+            <div style={{ fontSize: "0.82rem", opacity: 0.85, marginTop: 2 }}>
+              Theo dõi thời gian thực cờ khẩn cấp và hàng đợi đơn sau đấu giá.
+            </div>
+          </div>
+          <div className="mono" style={{ fontSize: "0.85rem", fontWeight: 700 }}>
+            Đơn chờ xử lý: {recentOrders.filter((o) => o.status === "new").length} / {recentOrders.length}
+          </div>
+        </div>
+      )}
 
       {msg && (
         <p role="status" className="alert-box alert-success">

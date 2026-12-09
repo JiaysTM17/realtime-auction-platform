@@ -1388,3 +1388,81 @@ textarea:focus-visible,
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-lg);
 }
+
+/* ===== KPI Strip, Consignor Studio & Live Pulse ===== */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.kpi-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--gold);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.kpi-card-dark {
+  background: linear-gradient(155deg, #13151b 0%, #1d212b 100%);
+  color: #f6f2ea;
+  border-color: var(--saleroom-border);
+}
+
+.kpi-value {
+  display: block;
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.ops-status-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: var(--radius-md);
+  margin-bottom: 20px;
+  border: 1px solid var(--border);
+}
+
+.ops-status-banner.normal {
+  background: var(--live-bg);
+  border-color: rgba(15, 118, 110, 0.3);
+  color: var(--live);
+}
+
+.ops-status-banner.frozen {
+  background: var(--danger-bg);
+  border-color: rgba(185, 28, 28, 0.35);
+  color: var(--danger);
+}
+
+.bid-delta {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--live-bg);
+  color: var(--live);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+@keyframes priceFlash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(207, 164, 79, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgba(207, 164, 79, 0);
+  }
+}
+
+.price-flash {
+  animation: priceFlash 0.9s ease-out;
+}

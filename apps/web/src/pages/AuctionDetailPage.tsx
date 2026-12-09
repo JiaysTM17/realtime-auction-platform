@@ -30,11 +30,13 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
   const [copiedId, setCopiedId] = useState(false);
   const [dossierTab, setDossierTab] = useState<"overview" | "bids" | "chart" | "rules">("overview");
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [pricePulse, setPricePulse] = useState(false);
   const { isWatched, toggleWatch } = useWatchlist();
 
   const pendingKeyRef = useRef<string | null>(null);
   const bidBtnRef = useRef<HTMLButtonElement | null>(null);
   const confirmBtnRef = useRef<HTMLButtonElement | null>(null);
+  const prevVersionRef = useRef<number | null>(null);
 
   useEffect(() => {
     setActiveImageIdx(0);
@@ -42,7 +44,20 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
     setWonOrder(null);
     setStatusMessage(null);
     setErrorMessage(null);
+    prevVersionRef.current = null;
   }, [auctionId]);
+
+  useEffect(() => {
+    if (!snapshot) return;
+    if (prevVersionRef.current !== null && snapshot.version > prevVersionRef.current) {
+      setPricePulse(true);
+      const t = setTimeout(() => setPricePulse(false), 900);
+      prevVersionRef.current = snapshot.version;
+      return () => clearTimeout(t);
+    }
+    prevVersionRef.current = snapshot.version;
+    return undefined;
+  }, [snapshot?.version, snapshot]);
 
   useEffect(() => {
     const t = setInterval(() => setNowMs(Date.now()), 1000);
@@ -421,29 +436,37 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
                   <p className="muted">Chưa có lượt đặt giá nào. Hãy là người mở giá đầu tiên.</p>
                 ) : (
                   <ul className="bid-feed">
-                    {bids.map((b, idx) => (
-                      <li key={b.bidId} className={idx === 0 ? "bid-leading" : undefined}>
-                        <span>
-                          <strong>{b.bidderAlias}</strong>
-                          {idx === 0 && (
-                            <span className="badge badge-live" style={{ marginLeft: 8 }}>
-                              Dẫn đầu
+                    {bids.map((b, idx) => {
+                      const prevBid = bids[idx + 1];
+                      const delta = prevBid ? BigInt(b.amount) - BigInt(prevBid.amount) : 0n;
+                      return (
+                        <li key={b.bidId} className={idx === 0 ? "bid-leading" : undefined}>
+                          <span>
+                            <span className="muted mono" style={{ marginRight: 8, fontSize: "0.78rem" }}>
+                              #{idx + 1}
                             </span>
-                          )}
-                          {myLatestBid?.bidId === b.bidId && (
-                            <span className="badge badge-scheduled" style={{ marginLeft: 6 }}>
-                              Của bạn
-                            </span>
-                          )}
-                        </span>
-                        <span className="mono" style={{ fontWeight: 700 }}>
-                          {formatVnd(b.amount)}
-                        </span>
-                        <span className="muted" style={{ fontSize: "0.8rem" }}>
-                          {formatVnTime(b.acceptedAt)}
-                        </span>
-                      </li>
-                    ))}
+                            <strong>{b.bidderAlias}</strong>
+                            {idx === 0 && (
+                              <span className="badge badge-live" style={{ marginLeft: 8 }}>
+                                Dẫn đầu
+                              </span>
+                            )}
+                            {myLatestBid?.bidId === b.bidId && (
+                              <span className="badge badge-scheduled" style={{ marginLeft: 6 }}>
+                                Của bạn
+                              </span>
+                            )}
+                          </span>
+                          <span className="mono" style={{ fontWeight: 700 }}>
+                            {formatVnd(b.amount)}
+                            {delta > 0n && <span className="bid-delta">+{formatVnd(delta)}</span>}
+                          </span>
+                          <span className="muted" style={{ fontSize: "0.8rem" }}>
+                            {formatVnTime(b.acceptedAt)}
+                          </span>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
                 {hasMoreBids && (
@@ -502,7 +525,7 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
 
         <div className="sticky-console">
           {/* Vùng 2: Bảng Đồng hồ & Giá dẫn đầu (Dark Saleroom Header) */}
-          <section className="console-hero">
+          <section className={`console-hero ${pricePulse ? "price-flash" : ""}`}>
             <div className="auction-meta-row" style={{ marginBottom: 8 }}>
               <span className="price-label" style={{ marginBottom: 0 }}>
                 {snapshot.currentPrice ? "Giá dẫn đầu hiện tại" : "Giá khởi điểm"}
@@ -510,6 +533,11 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
               <StatusBadge meta={getAuctionBadgeMeta(snapshot.displayState)} />
             </div>
             <span className="price-value-lg">{formatVnd(snapshot.currentPrice ?? snapshot.startPrice)}</span>
+            {snapshot.currentPrice && BigInt(snapshot.currentPrice) > BigInt(snapshot.startPrice) && (
+              <span className="mono" style={{ fontSize: "0.76rem", color: "#5eead4", display: "block", marginTop: 4 }}>
+                +{(((Number(snapshot.currentPrice) - Number(snapshot.startPrice)) / Number(snapshot.startPrice)) * 100).toFixed(1)}% so với giá khởi điểm
+              </span>
+            )}
 
             <CountdownSegments endsAt={snapshot.endsAt} nowMs={nowMs} displayState={snapshot.displayState} />
 

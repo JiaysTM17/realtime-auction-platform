@@ -213,6 +213,29 @@ export function SellerAuctionsPage() {
         </div>
       </div>
 
+      <div className="kpi-strip" aria-label="Tổng quan lô ký gửi">
+        <div className="kpi-card">
+          <span className="price-label">Tổng số lô</span>
+          <span className="kpi-value mono">{items.length}</span>
+        </div>
+        <div className="kpi-card">
+          <span className="price-label">Đang mở / Đã duyệt</span>
+          <span className="kpi-value mono" style={{ color: "var(--live)" }}>
+            {items.filter((i) => i.state === "approved").length}
+          </span>
+        </div>
+        <div className="kpi-card">
+          <span className="price-label">Chờ kiểm duyệt</span>
+          <span className="kpi-value mono" style={{ color: "var(--gold-hover)" }}>
+            {items.filter((i) => i.state === "review").length}
+          </span>
+        </div>
+        <div className="kpi-card">
+          <span className="price-label">Bản nháp</span>
+          <span className="kpi-value mono">{items.filter((i) => i.state === "draft").length}</span>
+        </div>
+      </div>
+
       <form className="card" onSubmit={(e) => void handleCreateDraft(e)}>
         <h3 style={{ marginBottom: 14 }}>Tạo bản nháp phiên mới</h3>
 
@@ -241,7 +264,14 @@ export function SellerAuctionsPage() {
 
         <div className="form-grid-2">
           <div>
-            <label htmlFor="s-price">Giá mở (VND)</label>
+            <label htmlFor="s-price">
+              Giá mở (VND) ·{" "}
+              <span className="muted mono">
+                {/^\d+$/.test(startPrice.trim()) && Number(startPrice.trim()) > 0
+                  ? formatVnd(startPrice.trim())
+                  : "—"}
+              </span>
+            </label>
             <input
               id="s-price"
               className="mono"
@@ -250,7 +280,14 @@ export function SellerAuctionsPage() {
             />
           </div>
           <div>
-            <label htmlFor="s-inc">Bước giá tối thiểu (VND)</label>
+            <label htmlFor="s-inc">
+              Bước giá tối thiểu (VND) ·{" "}
+              <span className="muted mono">
+                {/^\d+$/.test(increment.trim()) && Number(increment.trim()) > 0
+                  ? formatVnd(increment.trim())
+                  : "—"}
+              </span>
+            </label>
             <input
               id="s-inc"
               className="mono"
