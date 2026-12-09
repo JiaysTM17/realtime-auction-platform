@@ -2,9 +2,13 @@ import type { OrderRecord, PlaceBidResponse } from "@auction/contracts";
 import { formatVnd } from "@auction/domain";
 import { useEffect, useRef, useState } from "react";
 import { ApiClientError, apiFetch } from "../api/client";
+import { BidProgressionChart } from "../components/BidProgressionChart";
+import { CountdownSegments } from "../components/CountdownSegments";
+import { LotPlaceholder } from "../components/LotPlaceholder";
 import { getAuctionBadgeMeta, StatusBadge } from "../components/StatusBadge";
 import { useAuctionStream } from "../hooks/useAuctionStream";
-import { formatCountdown, formatVnDateTime, formatVnTime } from "../lib/format";
+import { formatVnDateTime, formatVnTime } from "../lib/format";
+import { useWatchlist } from "../lib/watchlist";
 
 interface Props {
   auctionId: string;
@@ -24,6 +28,9 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [copiedId, setCopiedId] = useState(false);
+  const [dossierTab, setDossierTab] = useState<"overview" | "bids" | "chart" | "rules">("overview");
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const { isWatched, toggleWatch } = useWatchlist();
 
   const pendingKeyRef = useRef<string | null>(null);
   const bidBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -114,8 +121,31 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
         { label: "Tối thiểu", val: BigInt(snapshot.minimum) },
         { label: "+1 bước", val: BigInt(snapshot.minimum) + BigInt(snapshot.increment) },
         { label: "+2 bước", val: BigInt(snapshot.minimum) + BigInt(snapshot.increment) * 2n },
+        { label: "+5 bước", val: BigInt(snapshot.minimum) + BigInt(snapshot.increment) * 5n },
       ]
     : [];
+
+  const stageOrder = ["scheduled", "live", "closing", "ended"] as const;
+  const currentStageKey =
+    snapshot.displayState === "scheduled"
+      ? "scheduled"
+      : snapshot.displayState === "live"
+        ? "live"
+        : snapshot.displayState === "closing"
+          ? "closing"
+          : "ended";
+  const currentStageIdx = stageOrder.indexOf(currentStageKey);
+  const stageLabels: Record<(typeof stageOrder)[number], string> = {
+    scheduled: "1. Sắp mở",
+    live: "2. Đang nhận giá",
+    closing: "3. Đang chốt",
+    ended:
+      snapshot.displayState === "sold"
+        ? "4. Đã chốt bán"
+        : snapshot.displayState === "cancelled"
+          ? "4. Đã hủy"
+          : "4. Kết thúc",
+  };
 
   const closeModal = () => {
     setModalOpen(false);
@@ -168,26 +198,55 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
 
   return (
     <main className="container">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
-        <button type="button" className="btn-ghost" onClick={onBack}>
-          ← Quay lại danh mục
-        </button>
-        <span
-          className={
-            streamStatus === "connected"
-              ? "badge badge-live"
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 16 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <button type="button" className="btn-ghost" onClick={onBack}>
+            ← Quay lại danh mục
+          </button>
+          <span className="muted mono" style={{ fontSize: "0.82rem" }}>
+            LOT #{snapshot.id.slice(0, 6).toUpperCase()}
+          </span>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className={isWatched(snapshot.id) ? "btn-primary" : "btn-ghost"}
+            style={{ padding: "6px 12px", fontSize: "0.8rem" }}
+            aria-pressed={isWatched(snapshot.id)}
+            onClick={() => toggleWatch(snapshot.id)}
+          >
+            {isWatched(snapshot.id) ? "♥ Đang theo dõi" : "♡ Theo dõi lô"}
+          </button>
+          <span
+            className={
+              streamStatus === "connected"
+                ? "badge badge-live"
+                : streamStatus === "revoked"
+                  ? "badge badge-cancelled"
+                  : "badge badge-closing"
+            }
+          >
+            {streamStatus === "connected" && <span className="live-dot" aria-hidden="true" />}
+            {streamStatus === "connected"
+              ? "Kết nối trực tiếp (SSE)"
               : streamStatus === "revoked"
-                ? "badge badge-cancelled"
-                : "badge badge-closing"
-          }
-        >
-          {streamStatus === "connected" && <span className="live-dot" aria-hidden="true" />}
-          {streamStatus === "connected"
-            ? "Kết nối trực tiếp (SSE)"
-            : streamStatus === "revoked"
-              ? "Phiên kết nối đã hết hạn"
-              : "Đang đồng bộ lại dữ liệu..."}
-        </span>
+                ? "Phiên kết nối đã hết hạn"
+                : "Đang đồng bộ lại dữ liệu..."}
+          </span>
+        </div>
+      </div>
+
+      <div className="stage-stepper" aria-label="Tiến trình phiên đấu giá">
+        {stageOrder.map((key, idx) => {
+          const stepClass =
+            idx < currentStageIdx ? "stage-step done" : idx === currentStageIdx ? "stage-step current" : "stage-step";
+          return (
+            <div key={key} className={stepClass}>
+              <span className="stage-step-dot" aria-hidden="true" />
+              <span>{stageLabels[key]}</span>
+            </div>
+          );
+        })}
       </div>
 
       <div className="auction-layout">
@@ -197,7 +256,7 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
             <div className="auction-meta-row" style={{ marginBottom: 10 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                 <span className="brand-kicker" style={{ marginBottom: 0 }}>
-                  Phiên #{snapshot.id.slice(0, 8)}
+                  LOT #{snapshot.id.slice(0, 8).toUpperCase()}
                 </span>
                 <StatusBadge meta={getAuctionBadgeMeta(snapshot.displayState)} />
               </div>
@@ -223,11 +282,11 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
                 Phiên đấu giá đã bị hủy: {snapshot.publicCancelReason}
               </div>
             )}
-            <p style={{ lineHeight: 1.65 }}>{snapshot.description}</p>
             {snapshot.imageIds.length > 0 ? (
-              <div>
+              <div className="gallery-stage-dark">
                 <div
                   className="gallery-stage"
+                  style={{ marginTop: 0 }}
                   tabIndex={snapshot.imageIds.length > 1 ? 0 : undefined}
                   aria-label={snapshot.imageIds.length > 1 ? "Thư viện ảnh sản phẩm, dùng phím mũi tên trái phải để chuyển ảnh" : undefined}
                   onKeyDown={(e) => {
@@ -245,7 +304,15 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
                     className="gallery-hero"
                     src={`/v1/images/${snapshot.imageIds[activeImageIdx] ?? snapshot.imageIds[0]}`}
                     alt={snapshot.title}
+                    onClick={() => setLightboxOpen(true)}
                   />
+                  <button
+                    type="button"
+                    className="gallery-zoom-btn"
+                    onClick={() => setLightboxOpen(true)}
+                  >
+                    Phóng to ảnh
+                  </button>
                   {snapshot.imageIds.length > 1 && (
                     <>
                       <button
@@ -290,110 +357,197 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
                 )}
               </div>
             ) : (
-              <div
-                className="auction-thumb"
-                style={{ height: 200, borderRadius: "var(--radius-sm)", border: "1px solid var(--border)", marginTop: 14 }}
-              >
-                Phiên đấu giá tuyển chọn · Chưa có ảnh minh họa
+              <div style={{ marginTop: 14 }}>
+                <LotPlaceholder lotId={snapshot.id} title={snapshot.title} />
               </div>
             )}
           </header>
 
-          {/* Vùng 5: Lịch sử giá ẩn danh */}
+          {/* Vùng 5: Hồ sơ Lô hàng theo Tab (Mô tả / Lịch sử giá / Biểu đồ / Quy định) */}
           <section className="card">
-            <div className="section-header" style={{ marginBottom: 12 }}>
-              <h2 style={{ marginBottom: 0 }}>Lịch sử đặt giá ẩn danh</h2>
-              {bids.length > 0 && (
-                <span className="muted mono" style={{ fontSize: "0.82rem" }}>
-                  {bids.length} lượt đã tải
-                </span>
-              )}
-            </div>
-            {bids.length === 0 ? (
-              <p className="muted">Chưa có lượt đặt giá nào. Hãy là người mở giá đầu tiên.</p>
-            ) : (
-              <ul className="bid-feed">
-                {bids.map((b, idx) => (
-                  <li key={b.bidId} className={idx === 0 ? "bid-leading" : undefined}>
-                    <span>
-                      <strong>{b.bidderAlias}</strong>
-                      {idx === 0 && (
-                        <span className="badge badge-live" style={{ marginLeft: 8 }}>
-                          Dẫn đầu
-                        </span>
-                      )}
-                      {myLatestBid?.bidId === b.bidId && (
-                        <span className="badge badge-scheduled" style={{ marginLeft: 6 }}>
-                          Của bạn
-                        </span>
-                      )}
-                    </span>
-                    <span className="mono" style={{ fontWeight: 700 }}>
-                      {formatVnd(b.amount)}
-                    </span>
-                    <span className="muted" style={{ fontSize: "0.8rem" }}>
-                      {formatVnTime(b.acceptedAt)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {hasMoreBids && (
-              <div style={{ textAlign: "center", marginTop: 14 }}>
+            <div className="dossier-tabs" role="tablist" aria-label="Hồ sơ lô hàng">
+              {[
+                { key: "overview", label: "Thông tin & Mô tả" },
+                { key: "bids", label: `Lịch sử đặt giá (${bids.length})` },
+                { key: "chart", label: "Biểu đồ biến động giá" },
+                { key: "rules", label: "Quy định sàn" },
+              ].map((t) => (
                 <button
+                  key={t.key}
                   type="button"
-                  className="btn-ghost"
-                  disabled={loadingMoreBids}
-                  onClick={() => void loadMoreBids()}
+                  role="tab"
+                  aria-selected={dossierTab === t.key}
+                  className={dossierTab === t.key ? "btn-active" : "btn-ghost"}
+                  style={{ padding: "7px 13px", fontSize: "0.84rem" }}
+                  onClick={() => setDossierTab(t.key as typeof dossierTab)}
                 >
-                  {loadingMoreBids ? "Đang tải..." : "Xem thêm lịch sử đặt giá"}
+                  {t.label}
                 </button>
+              ))}
+            </div>
+
+            {dossierTab === "overview" && (
+              <div>
+                <h2 style={{ fontSize: "1.18rem", marginBottom: 10 }}>Mô tả &amp; Xuất xứ lô hàng</h2>
+                <p style={{ lineHeight: 1.7, whiteSpace: "pre-line", marginTop: 0 }}>{snapshot.description}</p>
+                <div className="bid-chart-stats" style={{ marginTop: 16 }}>
+                  <div className="bid-stat-box">
+                    <span className="price-label">Người bán xác thực</span>
+                    <strong>{snapshot.sellerAlias}</strong>
+                  </div>
+                  <div className="bid-stat-box">
+                    <span className="price-label">Giá khởi điểm</span>
+                    <strong className="mono">{formatVnd(snapshot.startPrice)}</strong>
+                  </div>
+                  <div className="bid-stat-box">
+                    <span className="price-label">Bước giá tối thiểu</span>
+                    <strong className="mono">{formatVnd(snapshot.increment)}</strong>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {dossierTab === "bids" && (
+              <div>
+                <div className="section-header" style={{ marginBottom: 12 }}>
+                  <h2 style={{ marginBottom: 0, fontSize: "1.18rem" }}>Sổ lệnh đặt giá ẩn danh</h2>
+                  {bids.length > 0 && (
+                    <span className="muted mono" style={{ fontSize: "0.82rem" }}>
+                      {bids.length} lượt đã tải
+                    </span>
+                  )}
+                </div>
+                {bids.length === 0 ? (
+                  <p className="muted">Chưa có lượt đặt giá nào. Hãy là người mở giá đầu tiên.</p>
+                ) : (
+                  <ul className="bid-feed">
+                    {bids.map((b, idx) => (
+                      <li key={b.bidId} className={idx === 0 ? "bid-leading" : undefined}>
+                        <span>
+                          <strong>{b.bidderAlias}</strong>
+                          {idx === 0 && (
+                            <span className="badge badge-live" style={{ marginLeft: 8 }}>
+                              Dẫn đầu
+                            </span>
+                          )}
+                          {myLatestBid?.bidId === b.bidId && (
+                            <span className="badge badge-scheduled" style={{ marginLeft: 6 }}>
+                              Của bạn
+                            </span>
+                          )}
+                        </span>
+                        <span className="mono" style={{ fontWeight: 700 }}>
+                          {formatVnd(b.amount)}
+                        </span>
+                        <span className="muted" style={{ fontSize: "0.8rem" }}>
+                          {formatVnTime(b.acceptedAt)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {hasMoreBids && (
+                  <div style={{ textAlign: "center", marginTop: 14 }}>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      disabled={loadingMoreBids}
+                      onClick={() => void loadMoreBids()}
+                    >
+                      {loadingMoreBids ? "Đang tải..." : "Xem thêm lịch sử đặt giá"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {dossierTab === "chart" && (
+              <div>
+                <h2 style={{ fontSize: "1.18rem", marginBottom: 12 }}>Biểu đồ biến động giá theo phiên</h2>
+                <BidProgressionChart
+                  bids={bids}
+                  startPrice={snapshot.startPrice}
+                  currentPrice={snapshot.currentPrice}
+                />
+              </div>
+            )}
+
+            {dossierTab === "rules" && (
+              <div>
+                <h2 style={{ fontSize: "1.18rem", marginBottom: 10 }}>Quy định Phòng Đấu Giá Aurelia</h2>
+                <ul className="rules-list">
+                  <li>
+                    <strong>Giờ đóng cố định:</strong> Phiên đóng chính xác vào{" "}
+                    <span className="mono">{formatVnDateTime(snapshot.endsAt)}</span> (UTC+7). Lệnh gửi sau thời điểm
+                    này sẽ bị hệ thống từ chối tự động.
+                  </li>
+                  <li>
+                    <strong>Khớp lệnh nguyên tử &amp; Idempotency:</strong> Mỗi lệnh đặt giá đi kèm mã giao dịch duy nhất
+                    để đảm bảo không bao giờ bị ghi nhận trùng lặp khi mạng chập chờn.
+                  </li>
+                  <li>
+                    <strong>Nguyên tắc bước giá:</strong> Mức đặt hợp lệ tiếp theo tối thiểu bằng{" "}
+                    <span className="mono">{formatVnd(snapshot.minimum ?? snapshot.startPrice)}</span> (tăng tối thiểu{" "}
+                    <span className="mono">{formatVnd(snapshot.increment)}</span> mỗi bước).
+                  </li>
+                  <li>
+                    <strong>Bảo mật danh tính:</strong> Toàn bộ người tham gia hiển thị bằng bí danh ẩn danh trong sổ
+                    lệnh công khai.
+                  </li>
+                </ul>
               </div>
             )}
           </section>
         </div>
 
         <div className="sticky-console">
-          {/* Vùng 2: Giá & Thời gian */}
-          <section className="card">
-            <div className="price-block" style={{ marginBottom: 14 }}>
-              <span className="price-label">
+          {/* Vùng 2: Bảng Đồng hồ & Giá dẫn đầu (Dark Saleroom Header) */}
+          <section className="console-hero">
+            <div className="auction-meta-row" style={{ marginBottom: 8 }}>
+              <span className="price-label" style={{ marginBottom: 0 }}>
                 {snapshot.currentPrice ? "Giá dẫn đầu hiện tại" : "Giá khởi điểm"}
               </span>
-              <span className="price-value-lg">
-                {formatVnd(snapshot.currentPrice ?? snapshot.startPrice)}
-              </span>
+              <StatusBadge meta={getAuctionBadgeMeta(snapshot.displayState)} />
             </div>
+            <span className="price-value-lg">{formatVnd(snapshot.currentPrice ?? snapshot.startPrice)}</span>
 
-            <div className="auction-meta-row" style={{ marginBottom: 8 }}>
-              <span className="muted">Bước giá tối thiểu</span>
-              <span className="mono">{formatVnd(snapshot.increment)}</span>
-            </div>
-            {snapshot.minimum && (
-              <div className="auction-meta-row" style={{ marginBottom: 8 }}>
-                <span className="muted">Mức đặt hợp lệ tiếp theo</span>
-                <strong className="mono">{formatVnd(snapshot.minimum)}</strong>
+            <CountdownSegments endsAt={snapshot.endsAt} nowMs={nowMs} displayState={snapshot.displayState} />
+
+            <div className="console-metrics-grid">
+              <div>
+                <span className="muted" style={{ color: "rgba(244,239,230,0.65)", fontSize: "0.75rem" }}>
+                  Bước giá tối thiểu
+                </span>
+                <strong className="mono">{formatVnd(snapshot.increment)}</strong>
               </div>
-            )}
-            <div className="auction-meta-row" style={{ marginBottom: 8 }}>
-              <span className="muted">Còn lại</span>
-              <strong
-                className="mono"
-                style={snapshot.displayState === "closing" ? { color: "var(--warn)" } : undefined}
-              >
-                {formatCountdown(snapshot.endsAt, nowMs)}
-              </strong>
+              <div>
+                <span className="muted" style={{ color: "rgba(244,239,230,0.65)", fontSize: "0.75rem" }}>
+                  Mức đặt hợp lệ tiếp theo
+                </span>
+                <strong className="mono" style={{ color: "var(--gold-bright)" }}>
+                  {snapshot.minimum ? formatVnd(snapshot.minimum) : "—"}
+                </strong>
+              </div>
+              <div>
+                <span className="muted" style={{ color: "rgba(244,239,230,0.65)", fontSize: "0.75rem" }}>
+                  Số lượt đặt đã tải
+                </span>
+                <strong className="mono">{bids.length} lượt</strong>
+              </div>
+              <div>
+                <span className="muted" style={{ color: "rgba(244,239,230,0.65)", fontSize: "0.75rem" }}>
+                  Đóng lúc (UTC+7)
+                </span>
+                <strong className="mono" style={{ fontSize: "0.76rem" }}>
+                  {formatVnDateTime(snapshot.endsAt)}
+                </strong>
+              </div>
             </div>
-            <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10, marginTop: 10 }}>
-              {snapshot.displayState === "scheduled" && (
-                <p className="muted" style={{ marginTop: 0, marginBottom: 6 }}>
-                  Mở lúc: {formatVnDateTime(snapshot.startsAt)} (Giờ VN)
-                </p>
-              )}
-              <p className="muted" style={{ marginTop: 0, marginBottom: 0 }}>
-                Đóng lúc: {formatVnDateTime(snapshot.endsAt)} (Giờ VN)
+            {snapshot.displayState === "scheduled" && (
+              <p style={{ marginTop: 10, marginBottom: 0, fontSize: "0.8rem", color: "var(--gold-bright)" }}>
+                Mở nhận giá lúc: {formatVnDateTime(snapshot.startsAt)} (Giờ VN)
               </p>
-            </div>
+            )}
           </section>
 
           {/* Vùng 4: Phản hồi trạng thái (ARIA Live) */}
@@ -531,9 +685,85 @@ export function AuctionDetailPage({ auctionId, currentUserId, onBack }: Props) {
                 </>
               );
             })()}
+            {bids.length > 0 && (
+              <div className="mini-tape">
+                <span className="price-label" style={{ marginBottom: 0 }}>
+                  Diễn biến mới nhất
+                </span>
+                <ul className="mini-tape-list">
+                  {bids.slice(0, 3).map((b, idx) => (
+                    <li key={b.bidId}>
+                      <span>
+                        <strong>{b.bidderAlias}</strong>
+                        {idx === 0 ? " (Dẫn đầu)" : ""}
+                      </span>
+                      <span className="mono" style={{ fontWeight: 700 }}>
+                        {formatVnd(b.amount)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
         </div>
       </div>
+
+      {/* Lightbox phóng to ảnh */}
+      {lightboxOpen && snapshot.imageIds.length > 0 && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Xem ảnh phóng to"
+          className="lightbox-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setLightboxOpen(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setLightboxOpen(false);
+          }}
+        >
+          <img
+            className="lightbox-img"
+            src={`/v1/images/${snapshot.imageIds[activeImageIdx] ?? snapshot.imageIds[0]}`}
+            alt={snapshot.title}
+          />
+          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            {snapshot.imageIds.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  style={{ color: "#fff", borderColor: "rgba(255,255,255,0.35)" }}
+                  onClick={() =>
+                    setActiveImageIdx((prev) => (prev - 1 + snapshot.imageIds.length) % snapshot.imageIds.length)
+                  }
+                >
+                  ← Ảnh trước
+                </button>
+                <span className="mono" style={{ color: "#fff", fontSize: "0.85rem" }}>
+                  {activeImageIdx + 1} / {snapshot.imageIds.length}
+                </span>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  style={{ color: "#fff", borderColor: "rgba(255,255,255,0.35)" }}
+                  onClick={() => setActiveImageIdx((prev) => (prev + 1) % snapshot.imageIds.length)}
+                >
+                  Ảnh sau →
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => setLightboxOpen(false)}
+            >
+              Đóng
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Hộp xác nhận 2 bước (WCAG 2.2 AA Focus Restore) */}
       {modalOpen && (
